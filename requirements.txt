@@ -13,3 +13,6 @@ scikit-learn
 pydantic
 fastapi
 sqlalchemy
+uvicorn
+psycopg-binary
+python-multipart
