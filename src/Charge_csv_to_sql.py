@@ -62,7 +62,7 @@ class BuildingSchema(BaseModel):
     # On ajoute Optional[...] et on met un default=None
 
     zip_code: Optional[str] = Field(default=None, alias="ZipCode")
-    number_of_buildings: Optional[float] = Field(default=None, alias="NumberofBuildings")
+    number_of_buildings: Optional[float] = Field(efault=None, alias="NumberofBuildings")
     list_of_all_property_use_types: Optional[str] = Field(default=None, alias="ListOfAllPropertyUseTypes")
     largest_property_use_type: Optional[str] = Field(default=None, alias="LargestPropertyUseType")
     largest_property_use_type_gfa: Optional[float] = Field(default=None, alias="LargestPropertyUseTypeGFA")
