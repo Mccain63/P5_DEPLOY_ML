@@ -1,0 +1,22 @@
+[project]
+name = "Load_CSV_to_SQL"
+version = "0.0.1"
+requires-python = ">=3.13"
+description = "Chargement fichier csv en base SQL"
+authors = [
+  { name = "Jerome Laloy" },
+]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "pandas",
+    "pydantic",
+    "python-dotenv",
+    "psycopg[binary]",
+    "psycopg-binary",
+    "python-multipart"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
