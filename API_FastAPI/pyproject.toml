@@ -1,0 +1,22 @@
+[project]
+name = "API_FastAPI"
+version = "0.0.1"
+requires-python = ">=3.13"
+description = "Interface Swagger FastAPI"
+authors = [
+  { name = "Jerome Laloy" },
+]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "pandas",
+    "pydantic",
+    "python-dotenv",
+    "psycopg[binary]",
+    "psycopg-binary",
+    "python-multipart"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
