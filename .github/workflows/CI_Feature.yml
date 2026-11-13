@@ -29,6 +29,10 @@ jobs:
         run: |
           pytest tests/test_import.py tests/test_processing.py
 
+      - name: Run Cleaning Tests
+        run: |
+          pytest tests/test_cleaning.py
+
       - name: Run Feature Engineering Tests
         run: |
           pytest tests/test_features.py
