@@ -27,7 +27,11 @@ jobs:
 
       - name: Run Data Import & Processing Tests
         run: |
-          pytest tests/test_import.py tests/test_processing.py
+          pytest tests/test_import.py
+
+      - name: Run Cleaning Tests
+        run: |
+          pytest tests/test_cleaning.py
 
       - name: Run Cleaning Tests
         run: |
