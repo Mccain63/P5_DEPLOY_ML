@@ -3,7 +3,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 
-def create_features(df, target='site_energy_use_wn_kbtu', impact_codes=None):
+def create_features(df, target, impact_codes=None):
     """
     Transforme le DataFrame nettoyé en matrice de features prête pour le ML
     en suivant fidèlement la logique du notebook de modélisation.
@@ -28,10 +28,10 @@ def create_features(df, target='site_energy_use_wn_kbtu', impact_codes=None):
     if target in df.columns and energy_cols:
         for col in energy_cols:
             # On crée un nom de feature propre, ex: 'prop_steam_use'
-            energy_type = col.replace('_kbtu', '').replace('_', ' ')
+            base_name = col.replace('_kbtu', '').replace('_use', '').replace('_', ' ')
             denom = df[target]
             # On évite la division par zéro
-            df[f'prop_{energy_type.replace(" ", "_")}'] = np.where(
+            df[f'prop_{base_name.replace(" ", "_")}_use'] = np.where(
                 (denom != 0) & pd.notna(denom),
                 (df[col] / denom).round(3),
                 0.0
@@ -80,7 +80,7 @@ def create_features(df, target='site_energy_use_wn_kbtu', impact_codes=None):
             df_onehot_weighted = pd.concat(all_weighted_features, axis=1).fillna(0)
             # On agrège par catégorie si nécessaire
             df_onehot_weighted = df_onehot_weighted.T.groupby(level=0).sum().T
-            df = df.join(df_onehot_weighted)
+            df = df.join(df_onehot_weighted).fillna(0)
 
         # Suppression des colonnes d'usage originales
         df = df.drop(columns=available_use_cols)
@@ -128,19 +128,33 @@ def create_features(df, target='site_energy_use_wn_kbtu', impact_codes=None):
 
     # --- 6. Préparation de X, y et du preprocessor ---
     # Exclusions : colonnes d'ID, de targets, de métriques ou de features déjà traitées
+    possible_targets = ['site_energy_use_wn_kbtu', 'total_ghg_emissions']
+
     exclude = [
-        target,
         'ose_building_id',
-        'total_ghg_emissions',
         'compliance_status_mapped',
         'ghg_emissions_intensity'
+        'latitude',
+        'longitude'
     ]
+    exclude.extend(possible_targets)
 
     # On ne garde que ce qui est dans X
     cols_to_use = [c for c in df.columns if c not in exclude]
 
-    X = df[cols_to_use]
-    y = df[target]
+    X = df[cols_to_use].copy()
+    for col in X.columns:
+        if X[col].dtype in [np.float64, np.int64, np.float32, np.int32]:
+            X[col] = X[col].fillna(0)
+        else:
+            X[col] = X[col].fillna('Unknown')
+
+    # Si la target est présente (Mode Entraînement)
+    if target in df.columns:
+        y = df[target]
+    else:
+        # Si la target n'est pas présente (Mode Prédiction/Inférence)
+        y = None
 
     # Séparation automatique des types pour le preprocessor
     numeric_features = X.select_dtypes(include=['number']).columns.tolist()
