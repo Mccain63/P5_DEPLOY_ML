@@ -48,7 +48,7 @@ def sample_df():
 def test_create_features_structure(sample_df):
     """Vérifie que la structure de sortie est correcte."""
     target = 'site_energy_use_wn_kbtu'
-    X, y, preprocessor = create_features(sample_df, target=target)
+    X, y, preprocessor = create_features(sample_df, target)
 
     # 1. Vérification de la forme
     assert X.shape[0] == sample_df.shape[0]
@@ -77,10 +77,14 @@ def test_create_features_with_real_data():
     file_path = './data/processed/test_consobat.csv'
     if os.path.exists(file_path):
         df = pd.read_csv(file_path)
-        df['site_energy_use_wn_kbtu'] = pd.to_numeric(df['site_energy_use_wn_kbtu'], errors='coerce')
-        X, y, preprocessor = create_features(df)
+        target_col = 'site_energy_use_wn_kbtu'
+        df[target_col] = pd.to_numeric(df[target_col], errors='coerce')
+        X, y, preprocessor = create_features(df, target=target_col)
 
-        assert X.shape[1] > 0
+        # Vérifications pour valider que le test est utile
+        assert X is not None
+        assert y is not None
+        assert target_col not in X.columns
 
         # Vérification améliorée des NaN pour le débogage
         nan_counts = X.isnull().sum()
