@@ -21,14 +21,13 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")
 MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
 
 # Config DB
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:pass@localhost:5432/P5_DEPLOY_ML")
+from Load_CSV_to_SQL.src.database import engine
 
 def train_and_save(target: str):
     """
     Entraîne un modèle de régression sur les données nettoyées et sauvegarde le pipeline.
     """
     try:
-        engine = create_engine(DATABASE_URL)
         logger.info(f"🚀 Début de l'entraînement pour la cible : {target}")
 
         # 1. Charger les données nettoyées

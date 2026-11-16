@@ -133,7 +133,7 @@ def create_features(df, target, impact_codes=None):
     exclude = [
         'ose_building_id',
         'compliance_status_mapped',
-        'ghg_emissions_intensity'
+        'ghg_emissions_intensity',
         'latitude',
         'longitude'
     ]
