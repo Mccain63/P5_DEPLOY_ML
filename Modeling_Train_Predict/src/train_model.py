@@ -1,4 +1,5 @@
 import joblib
+import numpy as np
 import pandas as pd
 import logging
 import os
@@ -7,7 +8,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.pipeline import Pipeline
-from feature_engineering import create_features
+from Modeling_Train_Predict.src.feature_engineering import create_features
 
 # Configuration du logging (identique à main.py pour la cohérence)
 logging.basicConfig(level=logging.INFO)
@@ -56,7 +57,7 @@ def train_and_save(target: str):
         y_pred = model_pipeline.predict(X_test)
         metrics = {
             'target': target,
-            'rmse': float(mean_squared_error(y_test, y_pred, squared=False)),
+            'rmse': float(np.sqrt(mean_squared_error(y_test, y_pred))),
             'r2': float(r2_score(y_test, y_pred)),
             'test_size': int(len(y_test)),
             'timestamp': pd.Timestamp.now()

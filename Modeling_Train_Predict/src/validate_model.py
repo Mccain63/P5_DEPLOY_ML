@@ -3,7 +3,7 @@ import sys
 import joblib
 import pandas as pd
 import logging
-
+from sqlalchemy import create_engine
 
 # Configuration pour pouvoir importer les autres modules
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
@@ -17,6 +17,7 @@ logger = logging.getLogger("model_validation")
 
 # Configuration (Doit correspondre à train_model.py)
 MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:pass@localhost:5432/P5_DEPLOY_ML")
 # On définit un seuil minimal de R2 pour valider le modèle
 R2_THRESHOLD = 0.70
 
@@ -37,9 +38,8 @@ def validate_model(target: str):
 
         # 2. Charger les données (on utilise la table nettoyée pour valider)
         # Note: Dans un vrai pipeline, on utiliserait un dataset de validation séparé
-        from sqlalchemy import create_engine
-        import os
-        engine = create_engine(os.getenv("DATABASE_URL", "postgresql://postgres:pass@localhost:5432/votre_bdd"))
+
+        engine = create_engine(DATABASE_URL)
         df = pd.read_sql("SELECT * FROM consobat_cleaned", engine)
 
         # 3. Préparer les données pour la validation
