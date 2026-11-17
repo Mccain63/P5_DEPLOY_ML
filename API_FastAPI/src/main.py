@@ -5,92 +5,154 @@ import shutil
 import tempfile
 import joblib
 import pandas as pd
-from typing import Annotated
+from typing import Dict, Any, Literal, Annotated
 from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status
 from pydantic import BaseModel
-
-# Imports de la logique métier et des schémas
-from API_FastAPI.src.schemas import BuildingSchema
 
 # Ajout de la racine du projet au sys.path
 # Cela permet à Python de trouver le dossier "Load_CSV_to_SQL"
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
 
-# Imports des modules métier (maintenant que le sys.path est mis à jour)from Load_CSV_to_SQL.src.Charge_csv_to_sql import process_csv_with_schema
+# Imports charger csv dans PostgreSQL suivant schema et nettoyage données
 from Load_CSV_to_SQL.src.Charge_csv_to_sql import process_csv_with_schema
 from Load_CSV_to_SQL.src.clean_consobat_data import run_pipeline
 
+from Modeling_Train_Predict.src.feature_engineering import create_features
+from Modeling_Train_Predict.src.train_model import train_and_save
+
+# Imports de la logique métier et des schémas
+from API_FastAPI.src.schemas import BuildingSchema
+
 # Configuration du logging
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("uvicorn.error")
 
-app = FastAPI(title="ConsoBat Energy Predictor")
+app = FastAPI(title="ConsoBat Prédiction conso d'énergie")
 
-# Charger le modèle au démarrage de l'API
-# Note: Assurez-vous que le chemin vers le modèle est correct par rapport à l'endroit où vous lancez uvicorn
-MODEL_PATH = "models/consobat_model.joblib"
-if os.path.exists(MODEL_PATH):
-    model = joblib.load(MODEL_PATH)
-else:
-    model = None
-    logger.warning(f"Modèle non trouvé à l'emplacement : {MODEL_PATH}")
+# --- SCHÉMAS PYDANTIC (Pour la validation des réponses) ---
+
+class PredictionResponse(BaseModel):
+    target: str
+    prediction: float
+
+class MessageResponse(BaseModel):
+    message: str
+    target_table: str | None = None
+
+class StatusResponse(BaseModel):
+    status: str
+    models_loaded: Dict[str, bool]
+
+class ErrorDetail(BaseModel):
+    detail: str
+
+# Dictionnaire pour stocker les deux modèles chargés
+MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
+MODELS = {
+    "site_energy_use_wn_kbtu": None,
+    "total_ghg_emissions": None
+}
+
+def load_models_if_exists():
+    """Charge les modèles en mémoire s'ils sont présents sur le disque."""
+    for target in MODELS.keys():
+        path = os.path.join(MODEL_DIR, f"consobat_model_{target}.joblib")
+        if os.path.exists(path):
+            MODELS[target] = joblib.load(path)
+            logger.info(f"✅ Modèle {target} chargé.")
+        else:
+            MODELS[target] = None
+            logger.warning(f"⚠️ Modèle {target} non trouvé.")
+
+# Charger les modèles au démarrage de l'API
+load_models_if_exists()
 
 # --- CONFIGURATION DES TABLES ---
 ALLOWED_TABLES = {"donnees_batiment": BuildingSchema}
 CLEANED_TABLE = "consobat_cleaned"
 
-# Schéma de données reçu de l'interface utilisateur pour la prédiction
-class BuildingInput(BaseModel):
-    NumberofBuildings: int
-    NumberofFloors: int
-    PropertyGFATotal: float
-    Mono_multi_usage: int
-    LargestPropertyUseType: str
+# CsvFile type pour l'upload
+CsvFile = Annotated[UploadFile, File(...)]
 
-@app.get("/")
+# --- ROUTES ---
+
+@app.get("/", response_model=StatusResponse)
 def read_root():
-    return {"status": "API Active", "model_loaded": model is not None}
-
-@app.post("/predict")
-def predict_energy(data: BuildingInput):
-    if model is None:
-        raise HTTPException(status_code=503, detail="Modèle non chargé sur le serveur.")
-
-    # Transformer l'entrée en DataFrame pour le pipeline
-    input_df = pd.DataFrame([data.dict()])
-
-    # Prédiction
-    prediction = model.predict(input_df)
-
     return {
-        "predicted_site_energy_kBtu": float(prediction[0]),
-        "unit": "kBtu"
+        "status": "API Active",
+        "models_loaded": {k: (v is not None) for k, v in MODELS.items()}
     }
 
+@app.post("/train_all", response_model=MessageResponse)
+async def train_all_models():
+    """
+    Orchestre le pipeline complet :
+    1. Utilise les données nettoyées (consobat_cleaned)
+    2. Entraîne les deux modèles (Énergie et Émissions)
+    """
+    try:
+        logger.info("🚀 Lancement du pipeline de nettoyage des données...")
+        # On lance l'entraînement pour les deux cibles
+        train_and_save(target='site_energy_use_wn_kbtu')
+        train_and_save(target='total_ghg_emissions')
+
+        # ÉTAPE 3 : Rafraîchir les modèles en mémoire
+        load_models_if_exists()
+
+        return {"message": "Pipeline d'entraînement terminé. Les deux modèles ont été entraînés et chargés."}
+
+    except Exception as e:
+        logger.exception(f"Erreur lors de l'entraînement : {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/predict", response_model=PredictionResponse)
+async def predict(
+    data: Dict[str, Any],
+    target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]
+):
+    """
+    Prédit la cible choisie à partir de données brutes fournies par l'utilisateur.
+    """
+    if MODELS[target] is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Le modèle pour {target} n'est pas disponible. Lancez /train_all d'abord."
+        )
+
+    try:
+        # 1. Transformer l'entrée en DataFrame
+        input_df = pd.DataFrame([data])
+
+        # 2. Appliquer le Feature Engineering (création des colonnes de proportion, décennies, etc.)
+        # On passe la target pour que la logique de calcul soit cohérente
+        X, _, _ = create_features(input_df, target=target)
+
+        # 3. Prédiction
+        prediction = MODELS[target].predict(X)
+
+        return {
+            "target": target,
+            "prediction": float(prediction[0])
+        }
+    except Exception as e:
+        logger.error(f"Erreur de prédiction : {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# --- ROUTER POUR L'UPLOAD CSV ---
 router = APIRouter()
-
-# 1. Définition des schémas de réponse (Outputs) via Pydantic
-class ErrorDetail(BaseModel):
-    detail: str
-
-# 2. Définition des types d'entrées réutilisables (Inputs) via Annotated
-# Cela permet de nettoyer la signature de la fonction
-CsvFile = Annotated[UploadFile, File(...)]
 
 @router.post(
     "/upload-csv/",
     # On utilise les modèles Pydantic pour documenter les réponses
+    response_model=MessageResponse,
     responses={
-        status.HTTP_400_BAD_REQUEST: {
-            "model": ErrorDetail,
-            "description": "Table non autorisée ou schéma non défini.",
-        },
-        status.HTTP_500_INTERNAL_SERVER_ERROR: {
-            "description": "Erreur interne du serveur lors de l'upload.",
-        },
+        status.HTTP_400_BAD_REQUEST: {"model": ErrorDetail},
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {"model": ErrorDetail},
     },
 )
 
-def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: CsvFile):
+async def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: CsvFile):
     if table_name not in ALLOWED_TABLES:
         logger.warning(f"Tentative d'accès non autorisé à la table : {table_name}")
         raise HTTPException(
@@ -99,9 +161,9 @@ def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: CsvFile
         )
 
     schema = ALLOWED_TABLES[table_name]
-
     # Création du fichier temporaire sécurisé
     fd, temp_path = tempfile.mkstemp(suffix=".csv")
+
     try:
         with os.fdopen(fd, 'wb') as tmp:
             shutil.copyfileobj(file.file, tmp)
@@ -133,6 +195,10 @@ def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: CsvFile
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e)
         )
+
+# Inclusion du router
+app.include_router(router)
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="127.0.0.1", port=8080, reload=True)
