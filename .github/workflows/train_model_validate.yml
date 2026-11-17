@@ -5,11 +5,18 @@ on:
     branches: [ feature/Modeling_Train_Predict ]
   pull_request:
     branches: [ develop ]
+  workflow_dispatch:
 
 jobs:
   # --- ÉTAPE 1 : TESTS UNITAIRES (CI) ---
   test:
-    runs-on: ubuntu-latest
+
+    runs-on:
+      ubuntu-latest
+
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }} # Utilisation des secrets pour la sécurité
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -65,9 +72,16 @@ jobs:
       - name: Run Full Model Training
         run: |
           # On exécute le script complet d'entraînement
-          python src/train_model.py
+          python Modeling_Train_Predict/src/train_and_save.py
 
       - name: Validate Model Performance
         run: |
-          # Script qui vérifie si l'accuracy/RMSE est > au seuil minimum
-          python src/validate_model.py
+          # Script qui vérifie si l'accuracy R2/RMSE est > au seuil minimum
+          python Modeling_Train_Predict/src/validate_model.py
+
+      - name: Upload Models Artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trained-models
+          path: models/
