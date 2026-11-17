@@ -15,7 +15,8 @@ dependencies = [
     "python-dotenv",
     "psycopg[binary]",
     "psycopg-binary",
-    "python-multipart"
+    "python-multipart",
+    "joblib>=1.6.0",
 ]
 
 [build-system]
