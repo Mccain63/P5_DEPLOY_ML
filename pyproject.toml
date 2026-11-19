@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p5_deploy_ml"
+version = "0.0.1"
+description = "Projet de déploiement ML sur base du P3"
+authors = [
+  { name = "Jerome Laloy" },
+]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "pandas",
+    "pydantic",
+    "python-dotenv",
+    "psycopg2-binary",
+    "scikit-learn",
+    "numpy",
+    "joblib"
+]
+
+[tool.setuptools]
+# On liste explicitement tes dossiers pour qu'ils soient reconnus comme des packages
+packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]
