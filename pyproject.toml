@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "p5_deploy_ml"
@@ -9,11 +9,19 @@ description = "Projet de déploiement ML sur base du P3"
 authors = [
   { name = "Jerome Laloy" },
 ]
-dependencies = []
-requires-python = ">=3.13"
-
-[tool.uv.workspace]
-members = ["API_Fast_API",
-        "Load_CSV_to_SQL",
-        "Modeling_Train_Predict",
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "pandas",
+    "pydantic",
+    "python-dotenv",
+    "psycopg2-binary",
+    "scikit-learn",
+    "numpy",
+    "joblib"
 ]
+
+[tool.setuptools]
+# On liste explicitement tes dossiers pour qu'ils soient reconnus comme des packages
+packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]
