@@ -6,7 +6,7 @@ import tempfile
 import joblib
 import pandas as pd
 from typing import Dict, Any, Literal, Annotated
-from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status
+from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status, APIRouter
 from pydantic import BaseModel
 
 # Ajout de la racine du projet au sys.path

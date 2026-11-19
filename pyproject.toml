@@ -16,8 +16,12 @@ dependencies = [
     "pandas",
     "pydantic",
     "python-dotenv",
-    "psycopg2-binary"
+    "psycopg2-binary",
+    "scikit-learn",
+    "numpy",
+    "joblib"
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+# On liste explicitement tes dossiers pour qu'ils soient reconnus comme des packages
+packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]
