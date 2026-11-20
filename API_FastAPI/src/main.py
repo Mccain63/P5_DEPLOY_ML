@@ -4,6 +4,7 @@ import logging
 import shutil
 import tempfile
 import joblib
+import numpy as np
 import pandas as pd
 from typing import Dict, Any, Literal, Annotated
 from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status, APIRouter
@@ -17,6 +18,8 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")
 # Imports charger csv dans PostgreSQL suivant schema et nettoyage données
 from Load_CSV_to_SQL.src.Charge_csv_to_sql import process_csv_with_schema
 from Load_CSV_to_SQL.src.clean_consobat_data import run_pipeline
+
+from Load_CSV_to_SQL.src.database import engine
 
 from Modeling_Train_Predict.src.feature_engineering import create_features
 from Modeling_Train_Predict.src.train_model import train_and_save
