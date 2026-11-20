@@ -5,8 +5,8 @@ import logging
 import os
 from sqlalchemy import create_engine
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split,cross_validate, KFold
+from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
 from sklearn.pipeline import Pipeline
 from Modeling_Train_Predict.src.feature_engineering import create_features
 
@@ -23,6 +23,19 @@ MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
 
 # Config DB
 from Load_CSV_to_SQL.src.database import engine
+
+# HYPERPARAMÈTRES GridSearchCV
+
+BEST_RF_PARAMS = {
+    'n_estimators': 300,          # Augmenté pour la stabilité
+    'max_depth': 20,              # Évite le surapprentissage (overfitting)
+    'min_samples_split': 5,       # Plus élevé pour généraliser
+    'min_samples_leaf': 2,        # Évite de créer des feuilles trop spécifiques
+    'max_features': 'sqrt',       # Réduit la corrélation entre les arbres
+    'bootstrap': True,
+    'random_state': 42,
+    'n_jobs': -1                  # Utilise tous les processeurs pour aller plus vite
+}
 
 def train_and_save(target: str):
     """
@@ -45,8 +58,25 @@ def train_and_save(target: str):
         # 3. Créer le pipeline complet (Preprocessing + Modèle)
         model_pipeline = Pipeline(steps=[
             ('preprocessor', preprocessor),
-            ('regressor', RandomForestRegressor(n_estimators=100, random_state=42))
+            ('regressor', RandomForestRegressor(**BEST_RF_PARAMS))
         ])
+        # 3.1 CALCUL DES MÉTRIQUES VIA CROSS-VALIDATION (Pour le Train + STD) ---
+        logger.info(f"⏳ Calcul de la Cross-Validation pour {target}...")
+        cv = KFold(n_splits=5, shuffle=True, random_state=42)
+
+        # 3.2 On définit les scores à calculer
+        scoring = ['r2', 'neg_root_mean_squared_error', 'neg_mean_absolute_error']
+        cv_results = cross_validate(model_pipeline, X_train, y_train, cv=cv, scoring=scoring)
+
+        # 3.3 Extraction des moyennes et std (on inverse les signes des erreurs car sklearn utilise des 'neg_')
+        metrics_train = {
+            'r2_train': np.mean(cv_results['test_r2']),
+            'r2_train_std': np.std(cv_results['test_r2']),
+            'rmse_train': -np.mean(cv_results['test_neg_root_mean_squared_error']),
+            'rmse_train_std': np.std(cv_results['test_neg_root_mean_squared_error']),
+            'mae_train': -np.mean(cv_results['test_neg_mean_absolute_error']),
+            'mae_train_std': np.std(cv_results['test_neg_mean_absolute_error']),
+        }
 
         # 4. Entraînement
         logger.info(f"⏳ Entraînement du modèle {target} en cours...")
@@ -55,14 +85,19 @@ def train_and_save(target: str):
 
         # 5. Évaluation
         y_pred = model_pipeline.predict(X_test)
-        metrics = {
-            'target': target,
-            'rmse': float(np.sqrt(mean_squared_error(y_test, y_pred))),
-            'r2': float(r2_score(y_test, y_pred)),
-            'test_size': int(len(y_test)),
-            'timestamp': pd.Timestamp.now()
+
+        metrics_test = {
+            'r2_test': float(r2_score(y_test, y_pred)),
+            'rmse_test': float(np.sqrt(mean_squared_error(y_test, y_pred))),
+            'mae_test': float(mean_absolute_error(y_test, y_pred)),
         }
 
+        final_metrics  = {
+            'target': target,
+            **metrics_train,
+            **metrics_test,
+            'timestamp': pd.Timestamp.now()
+        }
 
         # 6. Sauvegarde du modèle (pour FastAPI)
         os.makedirs(MODEL_DIR, exist_ok=True)
@@ -71,10 +106,9 @@ def train_and_save(target: str):
         logger.info(f"✅ Modèle ({target}) sauvegardé dans {model_filename}")
 
         # 7. Stockage des métriques dans PostgreSQL
-        metrics_df = pd.DataFrame([metrics])
-        metrics_df.to_sql('model_metrics', engine, if_exists='append', index=False)
-        logger.info(f"✅ Métriques pour {target} enregistrées dans 'model_metrics'.")
-        return metrics
+        pd.DataFrame([final_metrics]).to_sql('model_metrics', engine, if_exists='append', index=False)
+
+        return final_metrics
 
     except Exception as e:
         logger.error(f"❌ Erreur lors de l'entraînement de {target} : {str(e)}")
