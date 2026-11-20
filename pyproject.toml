@@ -9,6 +9,9 @@ description = "Projet de déploiement ML sur base du P3"
 authors = [
   { name = "Jerome Laloy" },
 ]
+
+requires-python = ">=3.11"
+
 dependencies = [
     "fastapi",
     "uvicorn",
@@ -19,7 +22,18 @@ dependencies = [
     "psycopg2-binary",
     "scikit-learn",
     "numpy",
-    "joblib"
+    "joblib",
+    "ipython>=9.18.1",
+    "jupyterlab>=4.6.6",
+    "matplotlib>=3.11.2",
+    "mkdocs>=1.6.1",
+    "notebook>=7.6.5",
+    "pip>=26.3",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "psycopg-binary>=3.3.9",
+    "python-multipart>=0.0.34",
+    "psycopg[binary]>=3.3.9",
 ]
 
 [tool.setuptools]
