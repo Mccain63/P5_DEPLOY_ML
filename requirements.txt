@@ -16,4 +16,4 @@ sqlalchemy
 uvicorn
 psycopg-binary
 python-multipart
-psycopg
+joblib
