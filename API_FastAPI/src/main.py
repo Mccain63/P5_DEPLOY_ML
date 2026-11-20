@@ -30,11 +30,24 @@ logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="ConsoBat Prédiction conso d'énergie")
 
-# --- SCHÉMAS PYDANTIC (Pour la validation des réponses) ---
+# Mapping des unités pour l'affichage
+UNIT_MAP = {
+    "site_energy_use_wn_kbtu": "kBtu",
+    "total_ghg_emissions": "metric tons CO2e"
+}
 
+# --- SCHÉMAS PYDANTIC (Pour la validation des réponses) ---
 class PredictionResponse(BaseModel):
     target: str
     prediction: float
+    unit: str
+    uncertainty_std: float  # "Probabilité" représentée par l'écart-type de la prédiction
+    confidence_interval_95: dict  # [min, max]
+
+class MetricsResponse(BaseModel):
+    target: str
+    train_metrics: Dict[str, float]
+    test_metrics: Dict[str, float]
 
 class MessageResponse(BaseModel):
     message: str
@@ -84,6 +97,36 @@ def read_root():
         "models_loaded": {k: (v is not None) for k, v in MODELS.items()}
     }
 
+
+@app.get("/metrics/{target}", response_model=MetricsResponse)
+async def get_metrics(target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]):
+    """Récupère les dernières métriques stockées en BDD."""
+    try:
+        query = f"SELECT * FROM model_metrics WHERE target = '{target}' ORDER BY timestamp DESC LIMIT 1"
+        metrics_df = pd.read_sql(query, engine)
+
+        if metrics_df.empty:
+            raise HTTPException(status_code=404, detail="Aucune métrique trouvée.")
+
+        m = metrics_df.iloc[0]
+
+        return {
+            "target": target,
+            "train_metrics": {
+                "r2": m['r2_train'], "r2_std": m['r2_train_std'],
+                "rmse": m['rmse_train'], "rmse_std": m['rmse_train_std'],
+                "mae": m['mae_train'], "mae_std": m['mae_train_std']
+            },
+            "test_metrics": {
+                "r2": m['r2_test'],
+                "rmse": m['rmse_test'],
+                "mae": m['mae_test']
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/train_all", response_model=MessageResponse)
 async def train_all_models():
     """
@@ -129,12 +172,32 @@ async def predict(
         X, _, _ = create_features(input_df, target=target)
 
         # 3. Prédiction
-        prediction = MODELS[target].predict(X)
+        prediction = MODELS[target].predict(X)[0]
+
+        # 3.1 Calcul de l'incertitude (Probabilité)
+        regressor = MODELS[target].named_steps['regressor']
+
+        # Pour obtenir les prédictions de chaque arbre, on doit transformer X via le preprocessor d'abord
+        X_transformed = MODELS[target].named_steps['preprocessor'].transform(X)
+
+        # Récupération des prédictions individuelles de chaque arbre
+        per_tree_preds = np.array([tree.predict(X_transformed) for tree in regressor.estimators_]).flatten()
+        std_dev = float(np.std(per_tree_preds))
+
+        # Intervalle de confiance à 95% (environ +/- 1.96 * std)
+        conf_interval = {
+            "min": float(prediction - (1.96 * std_dev)),
+            "max": float(prediction + (1.96 * std_dev))
+        }
 
         return {
             "target": target,
-            "prediction": float(prediction[0])
+            "prediction": float(prediction),
+            "unit": UNIT_MAP.get(target, ""),
+            "uncertainty_std": std_dev,
+            "confidence_interval_95": conf_interval
         }
+
     except Exception as e:
         logger.error(f"Erreur de prédiction : {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
