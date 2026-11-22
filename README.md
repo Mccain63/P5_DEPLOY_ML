@@ -1,61 +1,83 @@
-# P5_DEPLOY_ML
+# ConsoBat : Prédiction de la consommation d'énergie
 
-<a target="_blank" href="https://cookiecutter-data-science.drivendata.org/">
-    <img src="https://img.shields.io/badge/CCDS-Project%20template-328F97?logo=cookiecutter" />
-</a>
+ConsoBat est un projet d'apprentissage automatique conçu pour prédire la consommation d'énergie et les émissions de gaz à effet de serre pour les bâtiments. Le projet comprend un pipeline d'ingestion de données, un entraînement de modèle et un service web basé sur FastAPI pour des prédictions en temps réel et la récupération de métriques.
 
-Deploiement ML sur base P3
+## 🚀 Aperçu du projet
 
-## Project Organization
+Le projet est organisé en plusieurs modules spécialisés :
 
-```
-├── LICENSE            <- Open-source license if one is chosen
-├── Makefile           <- Makefile with convenience commands like `make data` or `make train`
-├── README.md          <- The top-level README for developers using this project.
-├── data
-│   ├── external       <- Data from third party sources.
-│   ├── interim        <- Intermediate data that has been transformed.
-│   ├── processed      <- The final, canonical data sets for modeling.
-│   └── raw            <- The original, immutable data dump.
-│
-├── docs               <- A default mkdocs project; see www.mkdocs.org for details
-│
-├── models             <- Trained and serialized models, model predictions, or model summaries
-│
-├── notebooks          <- Jupyter notebooks. Naming convention is a number (for ordering),
-│                         the creator's initials, and a short `-` delimited description, e.g.
-│                         `1.0-jqp-initial-data-exploration`.
-│
-├── pyproject.toml     <- Project configuration file with package metadata for 
-│                         src and configuration for tools like black
-│
-├── references         <- Data dictionaries, manuals, and all other explanatory materials.
-│
-├── reports            <- Generated analysis as HTML, PDF, LaTeX, etc.
-│   └── figures        <- Generated graphics and figures to be used in reporting
-│
-├── requirements.txt   <- The requirements file for reproducing the analysis environment, e.g.
-│                         generated with `pip freeze > requirements.txt`
-│
-├── setup.cfg          <- Configuration file for flake8
-│
-└── src   <- Source code for use in this project.
-    │
-    ├── __init__.py             <- Makes src a Python module
-    │
-    ├── config.py               <- Store useful variables and configuration
-    │
-    ├── dataset.py              <- Scripts to download or generate data
-    │
-    ├── features.py             <- Code to create features for modeling
-    │
-    ├── modeling                
-    │   ├── __init__.py 
-    │   ├── predict.py          <- Code to run model inference with trained models          
-    │   └── train.py            <- Code to train models
-    │
-    └── plots.py                <- Code to create visualizations
+- **`API_FastAPI`** : Une application FastAPI fournissant des points de terminaison pour les prédictions des modèles, la récupération des métriques et le téléchargement de données.
+- **`Load_CSV_to_SQL`** : Un pipeline d'ingestion de données qui charge les données CSV dans une base de données PostgreSQL et effectue le nettoyage des données.
+- **`Modeling_Train_Predict`** : Contient la logique pour l'ingénierie des caractéristiques (feature engineering) et la validation des modèles.
+- **`Train_Model`** : Module dédié à l'entraînement des modèles.
+- **`models`** : Stocke les modèles d'apprentissage automatique entraînés (sérialisés via `joblib`).
+- **`notebooks`** : Notebooks Jupyter pour l'analyse exploratoire des données (EDA) et la modélisation initiale.
+- **`tests`** : Suite de tests complète pour tous les modules.
+
+## 🛠️ Technologies utilisées
+
+- **Langage** : Python 3.x
+- **Framework Web** : FastAPI
+- **Base de données** : PostgreSQL
+- **Apprentissage automatique** : Scikit-learn, Joblib, NumPy, Pandas
+- **Traitement de données** : Pandas, SQLAlchemy
+- **Gestion de l'environnement** : Poetry/Pip (via `pyproject.toml` et `requirements.txt`)
+- **Documentation** : MkDocs
+
+## 📂 Structure du projet
+
+```text
+.
+├── API_FastAPI/          # Service web FastAPI
+├── Load_CSV_to_SQL/      # Pipeline d'ingestion et de nettoyage des données
+├── Modeling_Train_Predict/# Ingénierie des caractéristiques et validation
+├── Train_Model/          # Logique d'entraînement des modèles
+├── models/               # Modèles .joblib entraînés
+├── notebooks/            # Notebooks Jupyter pour l'EDA
+├── tests/                # Tests unitaires et d'intégration
+├── docs/                 # Documentation du projet
+└── requirements.txt      # Dépendances du projet
 ```
 
---------
+## ⚙️ Installation et Configuration
 
+1. **Cloner le dépôt :**
+   ```bash
+   git clone <url_du_depot>
+   cd P5_DEPLOY_ML
+   ```
+
+2. **Configurer l'environnement :**
+   Il est recommandé d'utiliser un environnement virtuel.
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # Sur Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+3. **Configurer la base de données :**
+   Assurez-vous qu'une instance PostgreSQL est en cours d'exécution et définissez les variables d'environnement suivantes :
+   - `DATABASE_URL`: La chaîne de connexion pour votre base de données PostgreSQL.
+   - `PG_USER`, `PG_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME` (optionnel, si vous n'utilisez pas `DATABASE_URL`).
+
+4. **Lancer l'API :**
+   ```bash
+   cd API_FastAPI
+   uvicorn main:app --host 0.0.0.1 --port 8080 --reload
+   ```
+
+## 📊 Utilisation de l'API
+
+L'API fournit plusieurs points de terminaison pour interagir avec les modèles et les données :
+
+- `GET /` : Vérifier l'état de l'API et les modèles chargés.
+- `GET /metrics/{target}` : Récupérer les dernières métriques d'entraînement et de test pour une cible spécifique.
+- `POST /upload-csv/` : Télécharger un fichier CSV pour l'ingestion et le nettoyage des données.
+- `POST /predict/{target}` : Obtenir des prédictions de consommation d'énergie ou d'émissions de GES.
+
+## 🧪 Tests
+
+Exécutez la suite de tests en utilisant `pytest` :
+```bash
+pytest
+```
