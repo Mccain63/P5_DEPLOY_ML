@@ -9,7 +9,8 @@ from dotenv import load_dotenv
 # ==============================================================================
 # 1. CONFIGURATION DE LA CONNEXION (POSTGRESQL)
 # ==============================================================================
-from Load_CSV_to_SQL.src.database import engine
+from Load_CSV_to_SQL.src.database import get_db_engine
+engine = get_db_engine()
 
 # Configuration du logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
