@@ -22,7 +22,8 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")
 MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
 
 # Config DB
-from Load_CSV_to_SQL.src.database import engine
+from Load_CSV_to_SQL.src.database import get_db_engine
+engine = get_db_engine()
 
 # HYPERPARAMÈTRES GridSearchCV
 
