@@ -29,7 +29,7 @@ from Modeling_Train_Predict.src.train_model import train_and_save
 from API_FastAPI.src.schemas import BuildingSchema
 
 # Import schemas minimal données bâtiment pour prédiction
-from Train_Model.src.schemas_predict import BuildingPredictionInput
+from Modeling_Train_Predict.src.schemas_predict import BuildingPredictionInput
 
 # Configuration du logging
 logging.basicConfig(level=logging.INFO)
