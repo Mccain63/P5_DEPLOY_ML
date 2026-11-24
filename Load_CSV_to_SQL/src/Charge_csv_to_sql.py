@@ -9,7 +9,8 @@ from dotenv import load_dotenv
 # ==============================================================================
 # 1. CONFIGURATION DE LA CONNEXION (POSTGRESQL)
 # ==============================================================================
-from Load_CSV_to_SQL.src.database import engine
+from Load_CSV_to_SQL.src.database import get_db_engine
+engine = get_db_engine()
 
 # Configuration du logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -29,28 +30,29 @@ def sanitize_value(val: Any) -> Any:
 def validate_and_collect(records: List[Dict[str, Any]], schema_model: Any) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     from pydantic import ValidationError
     valid, errors = [], []
+
     for record in records:
         try:
+            # 1. Nettoyage initial des valeurs (NaN -> None, etc.)
             ultra_clean_record = {k: sanitize_value(v) for k, v in record.items()}
-            normalized_record = {str(k).strip().lower(): v for k, v in ultra_clean_record.items()}
-            final_payload = {}
-            field_info = schema_model.model_fields
-            for field_name, field in field_info.items():
-                target_key = field_name.lower()
-                alias = field.alias.lower() if field.alias else None
-                val = normalized_record.get(target_key)
-                if val is None and alias:
-                    val = normalized_record.get(alias)
-                final_payload[field_name] = val
 
-            validated = schema_model.model_validate(final_payload)
+            # 2. On ne normalise plus TOUTES les clés en minuscules ici,
+            # car on veut garder les clés originales (comme "Value") pour que Pydantic
+            # puisse les matcher avec ses alias.
+            # On nettoie juste les espaces autour des clés.
+            clean_record = {str(k).strip(): v for k, v in ultra_clean_record.items()}
+
+            # 3. On laisse Pydantic gérer le mapping (nom du champ OU alias)
+            validated = schema_model.model_validate(clean_record)
             valid.append(validated.model_dump())
+
         except ValidationError as ve:
             record["error_detail"] = ve.json()
             errors.append(record)
         except Exception as e:
             record["error_detail"] = str(e)
             errors.append(record)
+
     return valid, errors
 
 def process_csv_with_schema(temp_file_path: str, filename: str, table_name: str, schema_model: Any):

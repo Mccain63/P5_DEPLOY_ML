@@ -1,0 +1,44 @@
+name: Data Pipeline (ETL)
+
+on:
+  # Permet de lancer le workflow manuellement depuis l'interface GitHub
+  workflow_dispatch:
+
+  # Optionnel : déclenchement automatique (ex: tous les jours à minuit)
+  # schedule:
+  #   cron: '0 0 * * *'
+
+jobs:
+  load_data:
+    runs-on: ubuntu-latest
+
+    # On définit les variables d'environnement au niveau du JOB
+    # pour qu'elles soient disponibles pour toutes les étapes
+    env:
+      PG_USER: ${{ secrets.DB_USER }}
+      PG_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          # Ou si vous avez un dossier spécifique :
+          # pip install -r Load_CSV_to_SQL/requirements.txt
+
+      - name: Run Data Loading Pipeline
+        run: |
+          # On s'assure que le dossier racine est dans le PYTHONPATH
+          export PYTHONPATH=$PYTHONPATH:$(pwd)
+          python tests/test_database.py # Test du load CSV

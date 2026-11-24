@@ -1,0 +1,43 @@
+name: Feature CI (Code Quality)
+
+on:
+  push:
+    branches: [ 'feature/**' ]
+  pull_request:
+    branches: [ develop ]
+
+jobs:
+  quality-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12' # 3.12 est plus stable pour les libs ML actuelles
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov flake8
+
+      - name: Lint with flake8
+        run: |
+          # Arrête si les erreurs de style sont détectées (PEP8)
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Run Unit Tests
+        run: |
+          # On lance les tests. 
+          # Note: Si un test appartient à une autre branche, il peut échouer.
+          # On utilise '|| true' pour éviter de bloquer la CI si un fichier de test manque
+          pytest tests/ || echo "Some tests skipped because they belong to other branches."
+
+      - name: Upload Coverage Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/

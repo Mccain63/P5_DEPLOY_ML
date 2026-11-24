@@ -1,0 +1,126 @@
+import joblib
+import numpy as np
+import pandas as pd
+import logging
+import os
+from sqlalchemy import create_engine
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split,cross_validate, KFold
+from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+from sklearn.pipeline import Pipeline
+from Modeling_Train_Predict.src.feature_engineering import create_features
+
+# Configuration du logging (identique à main.py pour la cohérence)
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("training_pipeline")
+
+# 1. Calculer la racine du projet (2 niveaux au dessus de ce fichier)
+# src/train_model.py -> src/ -> Modeling_Train_Predict/ -> [ROOT]
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
+
+# 2. Définir le dossier des modèles à la racine du projet
+MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
+
+# Config DB
+from Load_CSV_to_SQL.src.database import get_db_engine
+engine = get_db_engine()
+
+# HYPERPARAMÈTRES GridSearchCV
+
+BEST_RF_PARAMS = {
+    'n_estimators': 300,          # Augmenté pour la stabilité
+    'max_depth': 20,              # Évite le surapprentissage (overfitting)
+    'min_samples_split': 5,       # Plus élevé pour généraliser
+    'min_samples_leaf': 2,        # Évite de créer des feuilles trop spécifiques
+    'max_features': 'sqrt',       # Réduit la corrélation entre les arbres
+    'bootstrap': True,
+    'random_state': 42,
+    'n_jobs': -1                  # Utilise tous les processeurs pour aller plus vite
+}
+
+def train_and_save(target: str):
+    """
+    Entraîne un modèle de régression sur les données nettoyées et sauvegarde le pipeline.
+    """
+    try:
+        logger.info(f"🚀 Début de l'entraînement pour la cible : {target}")
+
+        # 1. Charger les données nettoyées
+        df = pd.read_sql("SELECT * FROM consobat_cleaned", engine)
+        if df.empty:
+            raise ValueError("La table 'consobat_cleaned' est vide.")
+
+        # 2. Préparer les features
+        X, y, preprocessor = create_features(df,target=target)
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42
+        )
+
+        # 3. Créer le pipeline complet (Preprocessing + Modèle)
+        model_pipeline = Pipeline(steps=[
+            ('preprocessor', preprocessor),
+            ('regressor', RandomForestRegressor(**BEST_RF_PARAMS))
+        ])
+        # 3.1 CALCUL DES MÉTRIQUES VIA CROSS-VALIDATION (Pour le Train + STD) ---
+        logger.info(f"⏳ Calcul de la Cross-Validation pour {target}...")
+        cv = KFold(n_splits=5, shuffle=True, random_state=42)
+
+        # 3.2 On définit les scores à calculer
+        scoring = ['r2', 'neg_root_mean_squared_error', 'neg_mean_absolute_error']
+        cv_results = cross_validate(model_pipeline, X_train, y_train, cv=cv, scoring=scoring)
+
+        # 3.3 Extraction des moyennes et std (on inverse les signes des erreurs car sklearn utilise des 'neg_')
+        metrics_train = {
+            'r2_train': np.mean(cv_results['test_r2']),
+            'r2_train_std': np.std(cv_results['test_r2']),
+            'rmse_train': -np.mean(cv_results['test_neg_root_mean_squared_error']),
+            'rmse_train_std': np.std(cv_results['test_neg_root_mean_squared_error']),
+            'mae_train': -np.mean(cv_results['test_neg_mean_absolute_error']),
+            'mae_train_std': np.std(cv_results['test_neg_mean_absolute_error']),
+        }
+
+        # 4. Entraînement
+        logger.info(f"⏳ Entraînement du modèle {target} en cours...")
+        print("Entraînement du modèle en cours...")
+        model_pipeline.fit(X_train, y_train)
+
+        # 5. Évaluation
+        y_pred = model_pipeline.predict(X_test)
+
+        metrics_test = {
+            'r2_test': float(r2_score(y_test, y_pred)),
+            'rmse_test': float(np.sqrt(mean_squared_error(y_test, y_pred))),
+            'mae_test': float(mean_absolute_error(y_test, y_pred)),
+        }
+
+        final_metrics  = {
+            'target': target,
+            **metrics_train,
+            **metrics_test,
+            'timestamp': pd.Timestamp.now()
+        }
+
+        # 6. Sauvegarde du modèle (pour FastAPI)
+        os.makedirs(MODEL_DIR, exist_ok=True)
+        model_filename = os.path.join(MODEL_DIR,f'consobat_model_{target}.joblib')
+        joblib.dump(model_pipeline, model_filename)
+        logger.info(f"✅ Modèle ({target}) sauvegardé dans {model_filename}")
+
+        # 7. Stockage des métriques dans PostgreSQL
+        pd.DataFrame([final_metrics]).to_sql('model_metrics', engine, if_exists='append', index=False)
+
+        return final_metrics
+
+    except Exception as e:
+        logger.error(f"❌ Erreur lors de l'entraînement de {target} : {str(e)}")
+        raise e
+
+if __name__ == "__main__":
+    # Mode script pour test local
+    try:
+        logger.info("--- DÉMARRAGE DU SCRIPT D'ENTRAÎNEMENT ---")
+        train_and_save(target='site_energy_use_wn_kbtu')
+        train_and_save(target='total_ghg_emissions')
+        logger.info("--- TOUS LES MODÈLES ONT ÉTÉ ENTRAÎNÉS AVEC SUCCÈS ---")
+    except Exception as e:
+        logger.critical(f"Échec critique du pipeline d'entraînement : {e}")
