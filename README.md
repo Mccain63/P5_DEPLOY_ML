@@ -62,8 +62,8 @@ Le projet est organisé en plusieurs modules spécialisés :
 
 4. **Lancer l'API :**
    ```bash
-   cd API_FastAPI
-   uvicorn main:app --host 0.0.0.1 --port 8080 --reload
+   cd API_FastAPI/src
+   uvicorn main:app --host 127.0.0.1 --port 8080 --reload
    ```
 
 ## 📊 Utilisation de l'API

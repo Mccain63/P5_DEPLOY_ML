@@ -28,6 +28,9 @@ from Modeling_Train_Predict.src.train_model import train_and_save
 # Imports de la logique métier et des schémas
 from API_FastAPI.src.schemas import BuildingSchema
 
+# Import schemas minimal données bâtiment pour prédiction
+from Train_Model.src.schemas_predict import BuildingPredictionInput
+
 # Configuration du logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("uvicorn.error")
@@ -155,7 +158,7 @@ async def train_all_models():
 
 @app.post("/predict", response_model=PredictionResponse)
 async def predict(
-    data: Dict[str, Any],
+    data: BuildingPredictionInput,
     target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]
 ):
     """
@@ -169,7 +172,7 @@ async def predict(
 
     try:
         # 1. Transformer l'entrée en DataFrame
-        input_df = pd.DataFrame([data])
+        input_df = data.to_dataframe()
 
         # 2. Appliquer le Feature Engineering (création des colonnes de proportion, décennies, etc.)
         # On passe la target pour que la logique de calcul soit cohérente
