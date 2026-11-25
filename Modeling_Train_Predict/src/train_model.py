@@ -44,17 +44,20 @@ def train_and_save(target: str):
     """
     try:
         logger.info(f"🚀 Début de l'entraînement pour la cible : {target}")
-
-        # 1. Charger les données nettoyées
         df = pd.read_sql("SELECT * FROM consobat_cleaned", engine)
-        if df.empty:
-            raise ValueError("La table 'consobat_cleaned' est vide.")
+        if df.empty: raise ValueError("La table 'consobat_cleaned' est vide.")
 
-        # 2. Préparer les features
-        X, y, preprocessor = create_features(df,target=target)
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=42
-        )
+        # 1. Créer les features
+        X, y, preprocessor = create_features(df, target=target)
+
+        # --- NOUVEAU : Sauvegarder les colonnes de pivot ---
+        usage_cols = [c for c in X.columns if c.startswith('usage_')]
+        usage_cols_path = os.path.join(MODEL_DIR, f"usage_cols_{target}.joblib")
+        joblib.dump(usage_cols, usage_cols_path)
+        logger.info(f"✅ Liste des colonnes usage sauvegardée : {usage_cols_path}")
+        # --------------------------------------------------
+
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
         # 3. Créer le pipeline complet (Preprocessing + Modèle)
         model_pipeline = Pipeline(steps=[
@@ -85,12 +88,20 @@ def train_and_save(target: str):
         model_pipeline.fit(X_train, y_train)
 
         # 5. Évaluation
-        y_pred = model_pipeline.predict(X_test)
+        y_pred_log = model_pipeline.predict(X_test)
+        # On limite les valeurs log pour éviter que expm1 ne crée des "infinités"
+        # On clip entre -700 et 700 (valeurs sûres pour float64)
+        y_pred_log = np.clip(y_pred_log, a_min=-700, a_max=700)
+
+        # On revient à l'échelle originale (kBtu) ---
+        # On utilise l'inverse de np.log1p, qui est np.expm1
+        y_test_original = np.expm1(y_test)
+        y_pred_original = np.expm1(y_pred_log)
 
         metrics_test = {
-            'r2_test': float(r2_score(y_test, y_pred)),
-            'rmse_test': float(np.sqrt(mean_squared_error(y_test, y_pred))),
-            'mae_test': float(mean_absolute_error(y_test, y_pred)),
+            'r2_test': float(r2_score(y_test_original, y_pred_original)),
+            'rmse_test': float(np.sqrt(mean_squared_error(y_test_original, y_pred_original))),
+            'mae_test': float(mean_absolute_error(y_test_original, y_pred_original)),
         }
 
         final_metrics  = {
@@ -102,9 +113,8 @@ def train_and_save(target: str):
 
         # 6. Sauvegarde du modèle (pour FastAPI)
         os.makedirs(MODEL_DIR, exist_ok=True)
-        model_filename = os.path.join(MODEL_DIR,f'consobat_model_{target}.joblib')
+        model_filename = os.path.join(MODEL_DIR, f'consobat_model_{target}.joblib')
         joblib.dump(model_pipeline, model_filename)
-        logger.info(f"✅ Modèle ({target}) sauvegardé dans {model_filename}")
 
         # 7. Stockage des métriques dans PostgreSQL
         pd.DataFrame([final_metrics]).to_sql('model_metrics', engine, if_exists='append', index=False)

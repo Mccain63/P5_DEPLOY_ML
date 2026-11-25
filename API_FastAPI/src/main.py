@@ -174,9 +174,19 @@ async def predict(
         # 1. Transformer l'entrée en DataFrame
         input_df = data.to_dataframe()
 
-        # 2. Appliquer le Feature Engineering (création des colonnes de proportion, décennies, etc.)
-        # On passe la target pour que la logique de calcul soit cohérente
-        X, _, _ = create_features(input_df, target=target)
+        # --- NOUVEAU : Charger les colonnes de pivot pour l'alignement ---
+        usage_cols_path = os.path.join(MODEL_DIR, f"usage_cols_{target}.joblib")
+        usage_cols = None
+        if os.path.exists(usage_cols_path):
+            usage_cols = joblib.load(usage_cols_path)
+        # ----------------------------------------------------------------
+
+        # 2 Appliquer le Feature Engineering avec l'alignement
+        X, _, _ = create_features(
+            input_df,
+            target=target,
+            usage_columns_to_align=usage_cols  # <--- On passe la liste ici
+        )
 
         # 3. Prédiction
         prediction = MODELS[target].predict(X)[0]
