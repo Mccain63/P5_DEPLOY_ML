@@ -14,7 +14,6 @@ dependencies = [
     "pydantic",
     "python-dotenv",
     "psycopg[binary]",
-    "psycopg-binary",
     "python-multipart"
 ]
 

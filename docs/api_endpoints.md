@@ -69,4 +69,11 @@ Fournit une prédiction pour la cible spécifiée en se basant sur les modèles 
   - `uncertainty_std` (float) : Écart-type de la prédiction (représentant l'incertitude).
   - `confidence_interval_95` (object) : Un dictionnaire contenant l'intervalle de confiance à 95% :
     - `min` (float) : Borne inférieure.
+
+## Gestion des erreurs
+L'API utilise les codes de statut HTTP standards:
+- **`200 OK`** : La requête a réussi.
+- **`400 Bad Request`** : Paramètres invalides (ex: table non autorisée, fichier CSV mal formé).
+- **`500 Internal Server Error`** : Erreur lors du traitement (ex: erreur de prédiction, erreur de base de données).
+
     - `max` (float) : Borne supérieure.
