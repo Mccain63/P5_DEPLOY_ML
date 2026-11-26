@@ -19,7 +19,7 @@ dependencies = [
     "pandas",
     "pydantic",
     "python-dotenv",
-    "psycopg2-binary",
+    "psycopg",
     "scikit-learn",
     "numpy",
     "joblib",
@@ -31,11 +31,8 @@ dependencies = [
     "pip>=26.3",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
-    "psycopg-binary>=3.3.9",
     "python-multipart>=0.0.34",
-    "psycopg[binary]>=3.3.9",
 ]
 
 [tool.setuptools]
-# On liste explicitement tes dossiers pour qu'ils soient reconnus comme des packages
 packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]

@@ -14,6 +14,6 @@ pydantic
 fastapi
 sqlalchemy
 uvicorn
-psycopg-binary
+psycopg
 python-multipart
 joblib

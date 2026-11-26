@@ -23,30 +23,34 @@ Pour générer les caractéristiques, le module `create_features` nécessite les
 ## 2. Transformations Appliquées
 
 ### A. Feature Engineering (Nouvelles colonnes)
-* **`mono_multi_usage`** : Compte le nombre d'usages (basé sur le nombre de virgules dans `list_of_all_property_use_types`).
-* **`prop_*_use`** : Ratio de chaque source d'énergie par rapport à la cible (ex: `prop_steam_use`).
-* **`compliance_status_mapped`** : Mapping catégoriel basé sur `compliance_status` et `outlier` (ex: `Bien`, `Mauvais_high`, `erreur`).
-* **`year_decade`** : Binning de l'année de construction par décennies (ex: `1990`, `2000`).
+
+| Colonne | Type | Description |
+| :--- | :--- | :--- |
+| `mono_multi_usage` | int | Compte le nombre d'usages (basé sur le nombre de virgules dans `list_of_all_property_use_types`). |
+| `usage_Type_*` | float | Valeur de la surface (GFA) pour un type d'usage spécifique (ex: `usage_Type_Residential`). |
+| `compliance_status_mapped` | string | Mapping métier de la conformité : <br> - `Bien` : Compliant & sans anomalie. <br> - `Bien_ancien` : Compliant & sans anomalie (cas spécifique). <br> - `Mauvais_high` : Non-Compliant & anomalie élevée. <br> - `Mauvais_low` : Non-Compliant & anomalie faible. <br> - `erreur` : Statut d'erreur détecté. <br> - `autre` : Autres cas. |
+| `year_decade` | string | Binning de l'année de construction par décennies (ex: `1990s`). |
 
 ### B. Transformations Mathématiques
-* **Log Transformation** : Application de `log1p` sur toutes les colonnes de surface (`GFA`).
+* **Log Transformation (`np.log1p`)** : Appliquée sur :
+    * Toutes les colonnes contenant `gfa` (ex: `property_gfa_total`).
+    * Toutes les colonnes d'énergie (`_kbtu`, `_kwh`, `_therms`, `total_ghg`).
 * **One-Hot Encoding** :
     * `neighborhood`
     * `year_decade`
-    * `largest_property_use_type` (via Weighted One-Hot Encoding)
+    * `usage_Type_*` (via le pivotage des usages)
     * `compliance_status_mapped` (via mapping manuel)
 
 ## 3. Variables de Sortie (Model Features)
-Le modèle reçoit un vecteur de caractéristiques après l'application du `ColumnTransformer`. Les colonnes suivantes sont utilisées (après exclusion des IDs et des targets) :
+Le modèle reçoit un vecteur de caractéristiques après l'application du `ColumnTransformer`. Les colonnes suivantes sont utilisées (après exclusion des IDs, des targets et des colonnes brutes supprimées) :
 
 * **Numériques (Standardized) :**
     * `mono_multi_usage`
-    * `prop_*_use`
+    * `usage_Type_*`
     * `property_gfa_total` (log)
     * `property_gfa_parking` (log)
     * `property_gfa_buildings` (log)
     * `year_decade_*` (One-Hot)
 * **Catégorielles (One-Hot) :**
     * `neighborhood_*`
-    * `Type_*` (Usages)
     * `compliance_status_mapped_*`
