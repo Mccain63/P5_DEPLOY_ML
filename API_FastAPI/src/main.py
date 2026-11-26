@@ -130,6 +130,8 @@ async def get_metrics(target: Literal["site_energy_use_wn_kbtu", "total_ghg_emis
                 "mae": m['mae_test']
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
