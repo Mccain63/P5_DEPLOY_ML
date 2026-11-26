@@ -36,3 +36,9 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.coverage.run]
+omit = ["tests/*"]

@@ -42,8 +42,15 @@ format:
 
 ## Run tests
 .PHONY: test
+
+## Run tests (standard)
 test:
-	python -m pytest tests
+	$(PYTHON_INTERPRETER) -m pytest tests/
+
+## Run tests with full coverage report (HTML)
+coverage:
+	$(PYTHON_INTERPRETER) -m pytest --cov=. --cov-report=html
+
 
 
 ## Set up Python interpreter environment

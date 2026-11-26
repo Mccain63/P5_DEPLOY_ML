@@ -16,20 +16,26 @@ class TestTrainingPipeline(unittest.TestCase):
             with self.subTest(target=target):
                 # 1. Lancer l'entraînement
                 metrics = train_and_save(target=target)
-
+    
                 # 2. Vérifier le type de retour
                 self.assertIsInstance(metrics, dict, "Les métriques doivent être un dictionnaire")
-                self.assertIn('r2', metrics)
-                self.assertIn('rmse', metrics)
-
+                
+                # Vérification des clés de métriques (Train et Test)
+                self.assertIn('r2_train', metrics)
+                self.assertIn('r2_test', metrics)
+                self.assertIn('rmse_train', metrics)
+                self.assertIn('rmse_test', metrics)
+                self.assertIn('mae_train', metrics)
+                self.assertIn('mae_test', metrics)
+    
                 # 3. Vérifier la persistance du modèle
                 model_path = os.path.join(MODEL_DIR, f'consobat_model_{target}.joblib')
                 self.assertTrue(os.path.exists(model_path), f"Modèle non trouvé pour {target}")
-
+    
                 # 4. Vérifier que le modèle est chargé correctement (test de lecture)
                 loaded_model = joblib.load(model_path)
                 self.assertIsNotNone(loaded_model, "Le modèle chargé est None")
-
+    
     def test_model_file_integrity(self):
         """Vérifie que les fichiers modèles ne sont pas corrompus."""
         for target in self.targets:

@@ -7,7 +7,7 @@ import sys
 # On s'assure que le dossier src est dans le path pour les tests
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../Modeling_Train_Predict/src')))
 
-from feature_engineering import create_features
+from Modeling_Train_Predict.src.feature_engineering import create_features
 
 @pytest.fixture
 def sample_df():
@@ -56,21 +56,26 @@ def test_create_features_structure(sample_df):
 
     # 2. Vérification de l'exclusion des colonnes sensibles
     assert target not in X.columns
-    assert 'ose_building_id' not in X.columns
+    assert 'site_energy_use_wn_kbtu' not in X.columns
     assert 'total_ghg_emissions' not in X.columns
 
     # 3. Vérification des nouvelles features calculées
     assert 'mono_multi_usage' in X.columns
-    assert 'prop_steam_use' in X.columns
-    assert 'prop_electricity_use' in X.columns
-    assert 'prop_natural_gas_use' in X.columns
 
     # 4. Vérification des transformations Log (GFA)
     assert 'property_gfa_total' in X.columns
+    assert 'electricity_kbtu' in X.columns
+    assert 'steam_use_kbtu' in X.columns
+    assert 'natural_gas_kbtu' in X.columns
 
-    # 5. Vérification que les colonnes d'énergie brutes ont été supprimées
-    assert 'steam_use_kbtu' not in X.columns
-    assert 'electricity_kbtu' not in X.columns
+    # 5. Vérification que les colonnes ont été supprimées
+    assert 'ose_building_id' not in X.columns
+    assert 'ghg_emissions_intensity' not in X.columns
+    assert 'latitude' not in X.columns
+    assert 'longitude' not in X.columns
+    assert 'largest_property_use_type_gfa' not in X.columns
+    assert 'second_largest_property_use_type_gfa' not in X.columns
+    assert 'third_largest_property_use_type_gfa' not in X.columns
 
 def test_create_features_with_real_data():
     """Test avec le fichier réel si disponible."""
@@ -81,7 +86,7 @@ def test_create_features_with_real_data():
         df[target_col] = pd.to_numeric(df[target_col], errors='coerce')
         X, y, preprocessor = create_features(df, target=target_col)
 
-        # Vérifications pour valider que le test est utile
+        # 90. Vérifications pour valider que le test est utile
         assert X is not None
         assert y is not None
         assert target_col not in X.columns

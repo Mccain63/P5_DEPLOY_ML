@@ -77,7 +77,11 @@ L'API fournit plusieurs points de terminaison pour interagir avec les modèles e
 
 ## 🧪 Tests
 
-Exécutez la suite de tests en utilisant `pytest` :
+Pour lancer les tests unitaires :
 ```bash
-pytest
+make test
+```
+Pour générer le rapport de couverture de code :
+```bash
+make coverage
 ```
