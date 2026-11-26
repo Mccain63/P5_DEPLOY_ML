@@ -97,9 +97,18 @@ erDiagram
         float mae_test
         timestamp timestamp
     }
-
+    
+    PREDICTION_LOGS {
+        int id PK
+        timestamp timestamp
+        string target
+        jsonb input_data
+        float prediction
+        float uncertainty_std
+    }
     BUILDING_DATA ||--|| CLEANED_DATA : "est nettoyée en"
-    MODEL_METRICS ||--o{ BUILDING_DATA : "est liée à"
+
+    MODEL_METRICS ||--o{ PREDICTION_LOGS : "est suivie par"
 ```
 
 ## Description des tables
@@ -124,3 +133,10 @@ Cette table stocke les résultats des évaluations de performance (validation cr
     - `rmse_test` : Erreur quadratique moyenne sur l'ensemble de test.
     - `mae_test` : Erreur absolue moyenne sur l'ensemble de test.
     - `timestamp` : Date et heure de l'enregistrement des métriques.
+
+### `prediction_logs` (Historique des prédictions)
+Cette table stocke chaque prédiction effectuée via l'API pour permettre un audit et une analyse de la dérive du modèle (drift).
+- `target` : La variable prédite.
+- `input_data` : Les données d'entrée de l'utilisateur (stockées en format JSON).
+- `prediction` : La valeur retournée par le modèle.
+- `uncertainty_std` : L'écart-type (incertitude) calculé.
