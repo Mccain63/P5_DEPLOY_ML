@@ -63,15 +63,25 @@ def process_csv_with_schema(temp_file_path: str, filename: str, table_name: str,
         total_success, total_errors = 0, 0
         for chunk in pd.read_csv(temp_file_path, chunksize=chunk_size, low_memory=False):
             chunk.columns = [c.strip() for c in chunk.columns]
+
+            # On parcourt toutes les colonnes pour enlever les guillemets et les virgules de milliers
+            for col in chunk.columns:
+                if chunk[col].dtype == 'object': # Si c'est du texte
+                    chunk[col] = chunk[col].str.replace('"', '', regex=False) \
+                                            .str.replace(',', '', regex=False) \
+                                            .str.strip()
+
             records = chunk.to_dict("records")
             valid_records, error_records = validate_and_collect(records, schema_model)
             if valid_records:
                 df_valid = pd.DataFrame(valid_records)
+
                 cols_to_float = ['site_eui_kbtu_sf', 'site_eui_wn_kbtu_sf', 'source_eui_kbtu_sf', 'source_eui_wn_kbtu_sf', 'site_energy_use_kbtu', 'site_energy_use_wn_kbtu', 'steam_use_kbtu', 'electricity_kwh', 'electricity_kbtu', 'natural_gas_therms', 'natural_gas_kbtu', 'total_ghg_emissions', 'ghg_emissions_intensity', 'property_gfa_total', 'property_gfa_parking', 'property_gfa_buildings', 'largest_property_use_type_gfa', 'second_largest_property_use_type_gfa', 'third_largest_property_use_type_gfa']
                 for col in cols_to_float:
                     if col in df_valid.columns:
                         df_valid[col] = pd.to_numeric(df_valid[col], errors="coerce")
                 bool_fields = [name for name, field in schema_model.model_fields.items() if field.annotation is bool]
+
                 for col in bool_fields:
                     if col in df_valid.columns:
                         df_valid[col] = df_valid[col].astype("boolean")
