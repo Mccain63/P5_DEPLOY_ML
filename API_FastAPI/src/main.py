@@ -6,6 +6,8 @@ import tempfile
 import joblib
 import numpy as np
 import pandas as pd
+import json
+from sqlalchemy import text
 from typing import Dict, Any, Literal, Annotated
 from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status, APIRouter
 from pydantic import BaseModel
@@ -95,6 +97,39 @@ CLEANED_TABLE = "consobat_cleaned"
 # CsvFile type pour l'upload
 CsvFile = Annotated[UploadFile, File(...)]
 
+import json  # Assure-toi que json est importé en haut du fichier
+
+from sqlalchemy import text  # Assure-toi que text est bien importé
+
+def log_prediction_to_db(target: str, input_data: Dict[str, Any], prediction: float, std_dev: float):
+    """
+    Enregistre la prédiction dans la table prediction_logs en utilisant
+    la fonction CAST pour éviter les erreurs de syntaxe avec les paramètres.
+    """
+    try:
+        with engine.connect() as conn:
+            # Utilisation de CAST(:param AS jsonb) pour éviter l'ambiguïté du double ":"
+            query = text("""
+                INSERT INTO prediction_logs (target, input_data, prediction, uncertainty_std)
+                VALUES (:target, CAST(:input_data AS jsonb), :prediction, :uncertainty_std)
+            """)
+
+            # On transforme le dictionnaire en string JSON
+            input_json_str = json.dumps(input_data)
+
+            conn.execute(query, {
+                "target": target,
+                "input_data": input_json_str,
+                "prediction": prediction,
+                "uncertainty_std": std_dev
+            })
+            conn.commit()
+            logger.info(f"💾 Prédiction logguée avec succès pour la cible: {target}")
+
+    except Exception as e:
+        # On log l'erreur mais on ne lève pas d'exception pour ne pas bloquer l'API
+        logger.error(f"❌ ERREUR CRITIQUE lors du log de la prédiction : {e}")
+
 # --- ROUTES ---
 
 @app.get("/", response_model=StatusResponse)
@@ -161,7 +196,8 @@ async def train_all_models():
 @app.post("/predict", response_model=PredictionResponse)
 async def predict(
     data: BuildingPredictionInput,
-    target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]
+    target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"],
+    background_tasks: BackgroundTasks
 ):
     """
     Prédit la cible choisie à partir de données brutes fournies par l'utilisateur.
@@ -208,6 +244,15 @@ async def predict(
             "min": float(prediction - (1.96 * std_dev)),
             "max": float(prediction + (1.96 * std_dev))
         }
+
+        # On passe les données au logger sans bloquer la réponse HTTP
+        background_tasks.add_task(
+            log_prediction_to_db,
+            target=target,
+            input_data=data.model_dump(), # On convertit le Pydantic en dict
+            prediction=float(prediction),
+            std_dev=float(std_dev)
+        )
 
         return {
             "target": target,
