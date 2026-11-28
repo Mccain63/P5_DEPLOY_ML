@@ -115,7 +115,7 @@ def clean_data(df):
             'building_type', 'property_name', 'address', 'zip_code',
             'tax_parcel_id', 'council_district_code',
             'years_energy_star_certified', 'energy_star_score', 'default_data', 'comments',
-            'electricity_kwh', 'natural_gas_therms'
+            'electricity_kwh', 'natural_gas_therms','city','state'
         ]
         # Ajout automatique des colonnes d'intensité (kBtu/sf)
         cols_intensity = [col for col in df_cleaned.columns if '_kbtu_sf' in col or 'intensity' in col]

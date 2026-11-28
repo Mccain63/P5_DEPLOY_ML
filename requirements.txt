@@ -290,7 +290,7 @@ python-json-logger==4.2.0
     # via jupyter-events
 python-multipart==0.0.34
     # via p5-deploy-ml (pyproject.toml)
-pywinpty==3.1.2
+pywinpty==3.1.2; sys_platform == 'win32'
     # via
     #   jupyter-server
     #   jupyter-server-terminals

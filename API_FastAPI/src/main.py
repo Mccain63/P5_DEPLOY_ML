@@ -46,12 +46,15 @@ UNIT_MAP = {
 }
 
 # --- SCHÉMAS PYDANTIC (Pour la validation des réponses) ---
-class PredictionResponse(BaseModel):
+class SinglePrediction(BaseModel):
     target: str
     prediction: float
     unit: str
-    uncertainty_std: float  # "Probabilité" représentée par l'écart-type de la prédiction
-    confidence_interval_95: dict  # [min, max]
+    uncertainty_std: float
+    confidence_interval_95: dict
+
+class DoublePredictionResponse(BaseModel):
+    predictions: Dict[str, SinglePrediction]
 
 class MetricsResponse(BaseModel):
     target: str
@@ -193,78 +196,77 @@ async def train_all_models():
         logger.exception(f"Erreur lors de l'entraînement : {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/predict", response_model=PredictionResponse)
-async def predict(
+@app.post("/predict", response_model=DoublePredictionResponse)
+async def predict_all(
     data: BuildingPredictionInput,
-    target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"],
     background_tasks: BackgroundTasks
 ):
     """
-    Prédit la cible choisie à partir de données brutes fournies par l'utilisateur.
+    Prédit simultanément l'énergie ET les émissions pour les données fournies.
     """
-    if MODELS[target] is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Le modèle pour {target} n'est pas disponible. Lancez /train_all d'abord."
-        )
+    results = {}
+    input_df = data.to_dataframe()
 
-    try:
-        # 1. Transformer l'entrée en DataFrame
-        input_df = data.to_dataframe()
+    usage_cols_map = {
+        "site_energy_use_wn_kbtu": os.path.join(MODEL_DIR, "usage_cols_site_energy_use_wn_kbtu.joblib"),
+        "total_ghg_emissions": os.path.join(MODEL_DIR, "usage_cols_total_ghg_emissions.joblib")
+    }
 
-        # --- NOUVEAU : Charger les colonnes de pivot pour l'alignement ---
-        usage_cols_path = os.path.join(MODEL_DIR, f"usage_cols_{target}.joblib")
-        usage_cols = None
-        if os.path.exists(usage_cols_path):
-            usage_cols = joblib.load(usage_cols_path)
-        # ----------------------------------------------------------------
+    for target in MODELS.keys():
+        if MODELS[target] is None:
+            continue
 
-        # 2 Appliquer le Feature Engineering avec l'alignement
-        X, _, _ = create_features(
-            input_df,
-            target=target,
-            usage_columns_to_align=usage_cols  # <--- On passe la liste ici
-        )
+        try:
+            # 1. Feature Engineering
+            usage_cols = None
+            if os.path.exists(usage_cols_map[target]):
+                usage_cols = joblib.load(usage_cols_map[target])
 
-        # 3. Prédiction
-        prediction = MODELS[target].predict(X)[0]
+            X, _, _ = create_features(
+                input_df,
+                target=target,
+                usage_columns_to_align=usage_cols
+            )
+            # 2. Prédiction de base
+            prediction = MODELS[target].predict(X)[0]
 
-        # 3.1 Calcul de l'incertitude (Probabilité)
-        regressor = MODELS[target].named_steps['regressor']
+             # 3. Calcul de l'incertitude (DOIT être dans le try)
+            regressor = MODELS[target].named_steps['regressor']
+            X_transformed = MODELS[target].named_steps['preprocessor'].transform(X)
+            per_tree_preds = np.array([tree.predict(X_transformed) for tree in regressor.estimators_]).flatten()
+            std_dev = float(np.std(per_tree_preds))
 
-        # Pour obtenir les prédictions de chaque arbre, on doit transformer X via le preprocessor d'abord
-        X_transformed = MODELS[target].named_steps['preprocessor'].transform(X)
+            conf_interval = {
+                "min": float(prediction - (1.96 * std_dev)),
+                "max": float(prediction + (1.96 * std_dev))
+            }
 
-        # Récupération des prédictions individuelles de chaque arbre
-        per_tree_preds = np.array([tree.predict(X_transformed) for tree in regressor.estimators_]).flatten()
-        std_dev = float(np.std(per_tree_preds))
+            # 4. Stockage du résultat (DOIT être dans le try)
+            results[target] = SinglePrediction(
+                target=target,
+                prediction=float(prediction),
+                unit=UNIT_MAP.get(target, ""),
+                uncertainty_std=std_dev,
+                confidence_interval_95=conf_interval
+            )
 
-        # Intervalle de confiance à 95% (environ +/- 1.96 * std)
-        conf_interval = {
-            "min": float(prediction - (1.96 * std_dev)),
-            "max": float(prediction + (1.96 * std_dev))
-        }
+            # 5. Log en tâche de fond (DOIT être dans le try)
+            background_tasks.add_task(
+                log_prediction_to_db,
+                target=target,
+                input_data=data.model_dump(),
+                prediction=float(prediction),
+                std_dev=float(std_dev)
+            )
 
-        # On passe les données au logger sans bloquer la réponse HTTP
-        background_tasks.add_task(
-            log_prediction_to_db,
-            target=target,
-            input_data=data.model_dump(), # On convertit le Pydantic en dict
-            prediction=float(prediction),
-            std_dev=float(std_dev)
-        )
+        except Exception as e:
+            logger.error(f"Erreur sur la cible {target}: {e}")
+            continue
 
-        return {
-            "target": target,
-            "prediction": float(prediction),
-            "unit": UNIT_MAP.get(target, ""),
-            "uncertainty_std": std_dev,
-            "confidence_interval_95": conf_interval
-        }
+    if not results:
+        raise HTTPException(status_code=503, detail="Aucun modèle disponible pour la prédiction.")
 
-    except Exception as e:
-        logger.error(f"Erreur de prédiction : {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+    return DoublePredictionResponse(predictions=results)
 
 # --- ROUTER POUR L'UPLOAD CSV ---
 router = APIRouter()
