@@ -67,7 +67,7 @@ def process_csv_with_schema(temp_file_path: str, filename: str, table_name: str,
             # On parcourt toutes les colonnes pour enlever les guillemets et les virgules de milliers
             for col in chunk.columns:
                 if chunk[col].dtype == 'object': # Si c'est du texte
-                    chunk[col] = chunk[col].str.replace('"', '', regex=False) \
+                    chunk[col] = chunk[col].astype(str).str.replace('"', '', regex=False) \
                                             .str.replace(',', '', regex=False) \
                                             .str.strip()
 

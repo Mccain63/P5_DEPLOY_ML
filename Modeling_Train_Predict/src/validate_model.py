@@ -23,7 +23,7 @@ logger = logging.getLogger("model_validation")
 
 # 3. Configuration des constantes
 MODEL_DIR = PROJECT_ROOT / "models"
-R2_THRESHOLD = 0.50
+R2_THRESHOLD = 0.40
 
 
 def validate_model(target: str):

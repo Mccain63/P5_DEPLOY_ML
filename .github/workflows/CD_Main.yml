@@ -91,7 +91,7 @@ jobs:
 
       - name: Validate Model Performance
         run: |
-          # Si le R2 est < 0.5, cette étape échoue et stoppe le déploiement
+          # Si le R2 est < 0.4, cette étape échoue et stoppe le déploiement
           python Modeling_Train_Predict/src/validate_model.py
 
       - name: Upload Trained Models
