@@ -1,16 +1,23 @@
 import os
+from pickle import NONE
+
 import sys
 import logging
+import traceback
 import shutil
 import tempfile
 import joblib
 import numpy as np
 import pandas as pd
 import json
-from sqlalchemy import text
 from typing import Dict, Any, Literal, Annotated
+from contextlib import asynccontextmanager
+
+from sqlalchemy import text
 from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status, APIRouter
 from pydantic import BaseModel
+
+from setup_database import setup_everything
 
 # Ajout de la racine du projet au sys.path
 # Cela permet à Python de trouver le dossier "Load_CSV_to_SQL"
@@ -20,7 +27,6 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")
 # Imports charger csv dans PostgreSQL suivant schema et nettoyage données
 from Load_CSV_to_SQL.src.Charge_csv_to_sql import process_csv_with_schema
 from Load_CSV_to_SQL.src.clean_consobat_data import run_pipeline
-
 from Load_CSV_to_SQL.src.database import get_db_engine
 engine = get_db_engine()
 
@@ -37,7 +43,28 @@ from Modeling_Train_Predict.src.schemas_predict import BuildingPredictionInput
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("uvicorn.error")
 
-app = FastAPI(title="ConsoBat Prédiction conso d'énergie")
+# --- GESTION DU CYCLE DE VIE (LIFESPAN) ---
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Ce bloc s'exécute au démarrage de l'application.
+    """
+    try:
+        logger.info("🚀 Démarrage de l'application... Initialisation de la base de données...")
+        setup_everything()
+        logger.info("✅ Initialisation terminée avec succès.")
+    except Exception as e:
+        logger.error(f"❌ ÉCHEC CRITIQUE lors de l'initialisation : {e}")
+        # On peut choisir de stopper l'application si la DB n'est pas prête
+        # raise e
+
+    yield  # L'application tourne ici (elle attend les requêtes)
+
+    # --- Ce qui est après le 'yield' s'exécute à la fermeture de l'API ---
+    logger.info("🛑 Fermeture de l'application...")
+
+
+app = FastAPI(title="ConsoBat Prédiction conso d'énergie", lifespan=lifespan) # <--- AJOUTER lifespan=lifespan
 
 # Mapping des unités pour l'affichage
 UNIT_MAP = {
@@ -72,6 +99,26 @@ class StatusResponse(BaseModel):
 class ErrorDetail(BaseModel):
     detail: str
 
+class ErrorLogEntry(BaseModel):
+    id: int
+    timestamp: str
+    task_name: str
+    error_message: str
+    traceback: str
+    target_table: str | None
+
+# Fonction utilitaire pour écrire l'erreur en base
+def log_error_to_db(task_name: str, error_msg: str, traceback_str: str, target_table: str = None):
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO error_logs (task_name, error_message, traceback, target_table)
+                VALUES (:task, :msg, :tb, :target)
+            """), {"task": task_name, "msg": error_msg, "tb": traceback_str, "target": target_table})
+    except Exception as e:
+        logger.error(f"Impossible d'écrire l'erreur en base : {e}")
+
+
 # Dictionnaire pour stocker les deux modèles chargés
 MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
 MODELS = {
@@ -99,10 +146,6 @@ CLEANED_TABLE = "consobat_cleaned"
 
 # CsvFile type pour l'upload
 CsvFile = Annotated[UploadFile, File(...)]
-
-import json  # Assure-toi que json est importé en haut du fichier
-
-from sqlalchemy import text  # Assure-toi que text est bien importé
 
 def log_prediction_to_db(target: str, input_data: Dict[str, Any], prediction: float, std_dev: float):
     """
@@ -133,6 +176,9 @@ def log_prediction_to_db(target: str, input_data: Dict[str, Any], prediction: fl
         # On log l'erreur mais on ne lève pas d'exception pour ne pas bloquer l'API
         logger.error(f"❌ ERREUR CRITIQUE lors du log de la prédiction : {e}")
 
+# CONFIGURATION DU ROUTER ---
+router = APIRouter()
+
 # --- ROUTES ---
 
 @app.get("/", response_model=StatusResponse)
@@ -142,6 +188,15 @@ def read_root():
         "models_loaded": {k: (v is not None) for k, v in MODELS.items()}
     }
 
+@router.get("/errors/", response_model=list[ErrorLogEntry])
+async def get_error_logs():
+    """Récupère l'historique des erreurs survenues en arrière-plan."""
+    try:
+        with engine.connect() as conn:
+            result = conn.execute(text("SELECT id, timestamp, task_name, error_message, traceback, target_table FROM error_logs ORDER BY timestamp DESC"))
+            return [dict(row._mapping) for row in result]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération des logs : {str(e)}")
 
 @app.get("/metrics/{target}", response_model=MetricsResponse)
 async def get_metrics(target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]):
@@ -207,9 +262,9 @@ async def predict_all(
     results = {}
     input_df = data.to_dataframe()
 
-    usage_cols_map = {
-        "site_energy_use_wn_kbtu": os.path.join(MODEL_DIR, "usage_cols_site_energy_use_wn_kbtu.joblib"),
-        "total_ghg_emissions": os.path.join(MODEL_DIR, "usage_cols_total_ghg_emissions.joblib")
+    feature_cols_map = {
+        "site_energy_use_wn_kbtu": os.path.join(MODEL_DIR, "feature_cols_site_energy_use_wn_kbtu.joblib"),
+        "total_ghg_emissions": os.path.join(MODEL_DIR, "feature_cols_total_ghg_emissions.joblib")
     }
 
     for target in MODELS.keys():
@@ -218,22 +273,43 @@ async def predict_all(
 
         try:
             # 1. Feature Engineering
-            usage_cols = None
-            if os.path.exists(usage_cols_map[target]):
-                usage_cols = joblib.load(usage_cols_map[target])
-
             X, _, _ = create_features(
                 input_df,
                 target=target,
-                usage_columns_to_align=usage_cols
+                usage_columns_to_align=None
             )
-            # 2. Prédiction de base
+
+            # 2. REINDEXATION
+            if os.path.exists(feature_cols_map[target]):
+                expected_cols = joblib.load(feature_cols_map[target])
+
+                # On force X à avoir exactement les colonnes du modèle
+                X = X.reindex(columns=expected_cols)
+
+                # On remplit les colonnes créées par le reindex (qui sont des NaN)
+                for col in X.columns:
+                    # On tente une conversion numérique forcée pour tester la colonne
+                    # errors='coerce' transforme les chaînes de caractères en NaN
+                    numeric_check = pd.to_numeric(X[col], errors='coerce')
+
+                    # Si la colonne contient au moins une valeur numérique valide
+                    if not numeric_check.isna().all():
+                        X[col] = X[col].fillna(0)
+                    else:
+                        # Sinon, c'est une colonne catégorielle
+                        X[col] = X[col].fillna('Unknown')
+            else:
+                logger.warning(f"⚠️ Fichier de colonnes manquant pour {target}")
+
+            # 3. Prédiction de base
             prediction = MODELS[target].predict(X)[0]
 
-             # 3. Calcul de l'incertitude (DOIT être dans le try)
+            # 4. Calcul de l'incertitude (DOIT être dans le try)
             regressor = MODELS[target].named_steps['regressor']
             X_transformed = MODELS[target].named_steps['preprocessor'].transform(X)
             per_tree_preds = np.array([tree.predict(X_transformed) for tree in regressor.estimators_]).flatten()
+            per_tree_preds = per_tree_preds.astype(float)
+
             std_dev = float(np.std(per_tree_preds))
 
             conf_interval = {
@@ -298,14 +374,30 @@ async def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: C
             shutil.copyfileobj(file.file, tmp)
 
         # Définition des tâches de traitement
-        def process_and_clean(path, filename, t_name, sch):
-            # 1. Charger le CSV dans la table SQL (donnees_batiment)
-            process_csv_with_schema(path, filename, t_name, sch)
+        async def process_and_clean(path, filename, t_name, sch):
+            try:
+                # 1. Charger le CSV dans la table SQL (donnees_batiment)
+                process_csv_with_schema(path, filename, t_name, sch)
 
-            # 2. Si la table est donnees_batiment, lancer le nettoyage vers consobat_cleaned
-            if t_name == "donnees_batiment":
-                logger.info("🚀 Lancement du nettoyage automatique vers consobat_cleaned...")
-                run_pipeline(t_name, CLEANED_TABLE)
+                # 2. Si la table est donnees_batiment, lancer le nettoyage vers consobat_cleaned
+                if t_name == "donnees_batiment":
+                    logger.info("🚀 Lancement du nettoyage automatique vers consobat_cleaned...")
+                    run_pipeline(t_name, CLEANED_TABLE)
+
+            except Exception as e:
+                # On récupère la trace complète de l'erreur (le "stacktrace")
+                error_traceback = traceback.format_exc()
+
+                # On log l'erreur en base de données pour qu'elle soit visible dans Swagger
+                log_error_to_db(
+                    task_name="process_and_clean",
+                    error_msg=str(e),
+                    traceback_str=error_traceback,
+                    target_table=t_name
+                )
+
+                # On log aussi dans la console pour le développeur
+                logger.error(f"❌ Erreur critique en tâche de fond : {e}\n{error_traceback}")
 
         # Appel de la tâche de fond
         background_tasks.add_task(

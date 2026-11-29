@@ -20,6 +20,7 @@ dependencies = [
     "pydantic",
     "python-dotenv",
     "psycopg",
+    "psycopg[binary]",
     "scikit-learn",
     "numpy",
     "joblib",

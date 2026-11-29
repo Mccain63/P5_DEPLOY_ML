@@ -107,17 +107,31 @@ def create_features(df, target=None, impact_codes=None, usage_columns_to_align=N
     ]
     exclude.extend(possible_targets)
 
-    cols_to_use = [c for c in df.columns if c not in exclude]
-    X = df[cols_to_use].copy()
+    df_final = df.copy()
 
+    # On supprime les lignes où la cible est manquante
+    if target is not None and target in df_final.columns:
+        initial_len = len(df_final)
+        df_final = df_final.dropna(subset=[target])
+        dropped = initial_len - len(df_final)
+        if dropped > 0:
+            print(f"⚠️ [Feature Engineering] Suppression de {dropped} lignes car la cible '{target}' est NaN.")
+
+    # On définit les colonnes à utiliser pour X
+    cols_to_use = [c for c in df_final.columns if c not in exclude]
+
+    # On extrait X et y à partir du dataframe nettoyé
+    X = df_final[cols_to_use].copy()
+    y = df_final[target] if target in df_final.columns else None
+
+    # --- Remplissage des NaN restants dans les FEATURES (X)
     for col in X.columns:
         if X[col].dtype in [np.float64, np.int64, np.float32, np.int32]:
             X[col] = X[col].fillna(0)
         else:
             X[col] = X[col].fillna('Unknown')
 
-    y = df[target] if target in df.columns else None
-
+    # --- Configuration du Preprocessor ---
     numeric_features = X.select_dtypes(include=['number']).columns.tolist()
     categorical_features = X.select_dtypes(include=['object', 'category']).columns.tolist()
 

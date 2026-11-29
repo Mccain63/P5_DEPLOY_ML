@@ -44,6 +44,7 @@ def setup_everything():
         logger.info(f"🏗️ Initialisation des tables dans '{target_db}'...")
         # On utilise l'engine importé (qui est déjà celui de la base cible)
         with engine.connect() as conn:
+
             # Création Table Metrics
             conn.execute(text("""
                 CREATE TABLE IF NOT EXISTS model_metrics (
@@ -55,7 +56,20 @@ def setup_everything():
                     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
-            # ... (le reste de vos créations de tables)
+
+            # Création table error_logs
+            conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS error_logs (
+                    id SERIAL PRIMARY KEY,
+                    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    task_name VARCHAR(255),
+                    error_message TEXT,
+                    traceback TEXT,
+                    target_table VARCHAR(255)
+                );
+            """))
+            logger.info("✅ Table 'error_logs' prête.")
+
             conn.commit()
             logger.info("✅ Initialisation et permissions terminées !")
 
