@@ -36,3 +36,8 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]
+
+[dependency-groups]
+dev = [
+    "mkdocs-material>=9.8.2",
+]

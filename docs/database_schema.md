@@ -56,7 +56,7 @@ erDiagram
         float ghg_emissions_intensity
     }
 
-        CLEANED_DATA {
+    CLEANED_DATA {
         int ose_building_id PK
         int data_year
         string primary_property_type
@@ -65,12 +65,11 @@ erDiagram
         string neighborhood
         float latitude
         float longitude
-        int year_built
         int number_of_floors
         float property_gfa_total
         float property_gfa_parking
         float property_gfa_buildings
-        string compliance_status
+        string compliance_status_mapped
         float number_of_buildings
         string largest_property_use_type
         float largest_property_use_type_gfa
@@ -79,10 +78,10 @@ erDiagram
         float electricity_kbtu
         float natural_gas_kbtu
         float total_ghg_emissions
-        string outlier
         float mono_multi_usage
+        string year_decade
+        string usage_...
     }
-
 
     MODEL_METRICS {
         string target PK
@@ -98,21 +97,36 @@ erDiagram
         timestamp timestamp
     }
 
+    PREDICTION_HISTORY {
+        int prediction_id PK
+        int ose_building_id FK
+        string target
+        float predicted_value
+        timestamp timestamp
+    }
+
     BUILDING_DATA ||--|| CLEANED_DATA : "est nettoyée en"
+    BUILDING_DATA ||--o{ PREDICTION_HISTORY : "fait l'objet de"
     MODEL_METRICS ||--o{ BUILDING_DATA : "est liée à"
 ```
 
 ## Description des tables
 
-### `donnees_batiment` (Données brutes)
+### `BUILDING_DATA` (Données brutes)
 Cette table stocke les données brutes importées à partir de fichiers CSV. Elle contient tous les champs définis dans le `BuildingSchema`.
 
-### `consobat_cleaned` (Données nettoyées)
+### `CLEANED_DATA` (Données nettoyées)
 Cette table contient les données traitées et nettoyées, spécifiquement préparées pour les modèles d'apprentissage automatique. Elle inclut les variables cibles :
 - `site_energy_use_wn_kbtu`
 - `total_ghg_emissions`
 
-### `model_metrics` (Métriques de performance)
+Elle contient également des variables dérivées:
+- `mono_multi_usage` : Indique si le bâtiment a un ou plusieurs types d'usage.
+- `compliance_status_mapped` : Statut de conformité transformé (ex: 'Bien', 'Mauvais_high', etc.).
+- `year_decade` : Décennie de construction (ex: '2010s').
+- `usage_...` : Colonnes pivotées représentant la part de chaque type d'usage dans la GFA.
+
+### `MODEL_METRICS` (Métriques de performance)
 Cette table stocke les résultats des évaluations de performance (validation croisée et test) pour chaque modèle entraîné.
 
 - **Colonnes** :
@@ -124,3 +138,13 @@ Cette table stocke les résultats des évaluations de performance (validation cr
     - `rmse_test` : Erreur quadratique moyenne sur l'ensemble de test.
     - `mae_test` : Erreur absolue moyenne sur l'ensemble de test.
     - `timestamp` : Date et heure de l'enregistrement des métriques.
+
+### `PREDICTION_HISTORY` (Historique des prédictions)
+Cette table stocke l'historique des prédictions effectuées par l'API.
+
+- **Colonnes** :
+    - `prediction_id` (int) : Identifiant unique de la prédiction.
+    - `ose_building_id` (int) : Identifiant du bâtiment (clé étrangère vers `BUILDING_DATA`).
+    - `target` (string) : La variable cible prédite.
+    - `predicted_value` (float) : La valeur prédite.
+    - `timestamp` (timestamp) : Date et heure de la prédiction.
