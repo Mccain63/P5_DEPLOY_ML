@@ -3,6 +3,7 @@
 Ce document décrit le processus de transformation des données brutes en caractéristiques (features) prêtes pour l'entraînement et la prédiction.
 
 ## 1. Variables d'Entrée (Raw Data)
+
 Pour générer les caractéristiques, le module `create_features` nécessite les colonnes suivantes issues de la table `consobat_cleaned` :
 
 | Colonne | Type | Description |
@@ -29,7 +30,7 @@ Pour générer les caractéristiques, le module `create_features` nécessite les
 | `mono_multi_usage` | int | Compte le nombre d'usages (basé sur le nombre de virgules dans `list_of_all_property_use_types`). |
 | `usage_Type_*` | float | Valeur de la surface (GFA) pour un type d'usage spécifique (ex: `usage_Type_Residential`). |
 | `compliance_status_mapped` | string | Mapping métier de la conformité : <br> - `Bien` : Compliant & sans anomalie. <br> - `Bien_ancien` : Compliant & sans anomalie (cas spécifique). <br> - `Mauvais_high` : Non-Compliant & anomalie élevée. <br> - `Mauvais_low` : Non-Compliant & anomalie faible. <br> - `erreur` : Statut d'erreur détecté. <br> - `autre` : Autres cas. |
-| `year_decade` | string | Binning de l'année de construction par décennies (ex: `1990s`). |
+| `year_decade` | string | Décennie de construction (ex: `1990s`). |
 
 ### B. Transformations Mathématiques
 * **Log Transformation (`np.log1p`)** : Appliquée sur :
@@ -38,10 +39,11 @@ Pour générer les caractéristiques, le module `create_features` nécessite les
 * **One-Hot Encoding** :
     * `neighborhood`
     * `year_decade`
+    * `compliance_status_mapped`
     * `usage_Type_*` (via le pivotage des usages)
-    * `compliance_status_mapped` (via mapping manuel)
 
 ## 3. Variables de Sortie (Model Features)
+
 Le modèle reçoit un vecteur de caractéristiques après l'application du `ColumnTransformer`. Les colonnes suivantes sont utilisées (après exclusion des IDs, des targets et des colonnes brutes supprimées) :
 
 * **Numériques (Standardized) :**
@@ -50,7 +52,8 @@ Le modèle reçoit un vecteur de caractéristiques après l'application du `Colu
     * `property_gfa_total` (log)
     * `property_gfa_parking` (log)
     * `property_gfa_buildings` (log)
-    * `year_decade_*` (One-Hot)
+    * `*_kbtu` (log)
 * **Catégorielles (One-Hot) :**
     * `neighborhood_*`
+    * `year_decade_*`
     * `compliance_status_mapped_*`

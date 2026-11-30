@@ -10,7 +10,7 @@ L'API est accessible sur `http://localhost:8080`.
 ### 1. Vérification de l'état (Health Check)
 **`GET /`**
 
-Retourne l'état actuel de l'API et des informations sur les modèles chargés.
+Retourne l'état actuel de l'API et les informations sur les modèles chargés.
 
 - **Corps de la réponse** (`StatusResponse`) :
   - `status` (string) : État de l'API (ex: "API Active").
@@ -42,8 +42,6 @@ Télécharge un fichier CSV pour qu'il soit traité et chargé dans la base de d
 
 - **Paramètres de requête** :
   - `table_name` (string, requis) : Le nom de la table cible (ex: `donnees_batiment`).
-
-- **Corps de la requête** :
   - `file` (file, requis) : Le fichier CSV à télécharger.
 
 - **Corps de la réponse** (`MessageResponse`) :
@@ -53,14 +51,15 @@ Télécharge un fichier CSV pour qu'il soit traité et chargé dans la base de d
 ---
 
 ### 4. Prédire
-**`POST /predict/{target}`**
+**`POST /predict`**
 
 Fournit une prédiction pour la cible spécifiée en se basant sur les modèles d'apprentissage automatique chargés.
 
-- **Paramètres de chemin** :
+- **Paramètres de requête** :
   - `target` (string, requis) : La variable cible pour la prédiction.
     - `site_energy_use_wn_kbtu`
     - `total_ghg_emissions`
+  - `data` (JSON, requis) : Les données d'entrée pour la prédiction (BuildingPredictionInput).
 
 - **Corps de la réponse** (`PredictionResponse`) :
   - `target` (string) : Le nom de la variable cible.
@@ -69,11 +68,10 @@ Fournit une prédiction pour la cible spécifiée en se basant sur les modèles 
   - `uncertainty_std` (float) : Écart-type de la prédiction (représentant l'incertitude).
   - `confidence_interval_95` (object) : Un dictionnaire contenant l'intervalle de confiance à 95% :
     - `min` (float) : Borne inférieure.
+    - `max` (float) : Borne supérieure.
 
 ## Gestion des erreurs
 L'API utilise les codes de statut HTTP standards:
 - **`200 OK`** : La requête a réussi.
 - **`400 Bad Request`** : Paramètres invalides (ex: table non autorisée, fichier CSV mal formé).
 - **`500 Internal Server Error`** : Erreur lors du traitement (ex: erreur de prédiction, erreur de base de données).
-
-    - `max` (float) : Borne supérieure.

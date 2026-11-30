@@ -1,0 +1,17 @@
+site_name: P5_DEPLOY_ML CONSOBAT Seattle
+site_author: Jerome Laloy
+
+theme:
+  name: material
+  palette:
+    primary: indigo
+    accent: indigo
+
+nav:
+  - Accueil: index.md
+  - Installation: getting-started.md
+  - Documentation API: api_endpoints.md
+  - Données & Base de données:
+    - Schéma de la base de données: database_schema.md
+  - Machine Learning:
+    - Feature Engineering: feature_engineering.md
