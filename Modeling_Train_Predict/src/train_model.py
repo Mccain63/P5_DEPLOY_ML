@@ -28,7 +28,7 @@ engine = get_db_engine()
 # HYPERPARAMÈTRES GridSearchCV
 
 BEST_RF_PARAMS = {
-    'n_estimators': 300,          # Augmenté pour la stabilité
+    'n_estimators': 200,          # Augmenté pour la stabilité
     'max_depth': 20,              # Évite le surapprentissage (overfitting)
     'min_samples_split': 5,       # Plus élevé pour généraliser
     'min_samples_leaf': 2,        # Évite de créer des feuilles trop spécifiques
@@ -50,11 +50,10 @@ def train_and_save(target: str):
         # 1. Créer les features
         X, y, preprocessor = create_features(df, target=target)
 
-        # --- NOUVEAU : Sauvegarder les colonnes de pivot ---
-        usage_cols = [c for c in X.columns if c.startswith('usage_')]
-        usage_cols_path = os.path.join(MODEL_DIR, f"usage_cols_{target}.joblib")
-        joblib.dump(usage_cols, usage_cols_path)
-        logger.info(f"✅ Liste des colonnes usage sauvegardée : {usage_cols_path}")
+        # Sauvegarder les colonnes de X
+        feature_cols_path = os.path.join(MODEL_DIR, f"feature_cols_{target}.joblib")
+        joblib.dump(X.columns.tolist(), feature_cols_path)
+        logger.info(f"✅ Liste des colonnes usage sauvegardée : {feature_cols_path}")
         # --------------------------------------------------
 
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
@@ -74,12 +73,12 @@ def train_and_save(target: str):
 
         # 3.3 Extraction des moyennes et std (on inverse les signes des erreurs car sklearn utilise des 'neg_')
         metrics_train = {
-            'r2_train': np.mean(cv_results['test_r2']),
-            'r2_train_std': np.std(cv_results['test_r2']),
-            'rmse_train': -np.mean(cv_results['test_neg_root_mean_squared_error']),
-            'rmse_train_std': np.std(cv_results['test_neg_root_mean_squared_error']),
-            'mae_train': -np.mean(cv_results['test_neg_mean_absolute_error']),
-            'mae_train_std': np.std(cv_results['test_neg_mean_absolute_error']),
+            'r2_train': round(float(np.mean(cv_results['test_r2'])), 2),
+            'r2_train_std': round(float(np.std(cv_results['test_r2'])), 2),
+            'rmse_train': round(-float(np.mean(cv_results['test_neg_root_mean_squared_error'])), 2),
+            'rmse_train_std': round(float(np.std(cv_results['test_neg_root_mean_squared_error'])), 2),
+            'mae_train': round(-float(np.mean(cv_results['test_neg_mean_absolute_error'])), 2),
+            'mae_train_std': round(float(np.std(cv_results['test_neg_mean_absolute_error'])), 2),
         }
 
         # 4. Entraînement
@@ -99,9 +98,9 @@ def train_and_save(target: str):
         y_pred_original = np.expm1(y_pred_log)
 
         metrics_test = {
-            'r2_test': float(r2_score(y_test_original, y_pred_original)),
-            'rmse_test': float(np.sqrt(mean_squared_error(y_test_original, y_pred_original))),
-            'mae_test': float(mean_absolute_error(y_test_original, y_pred_original)),
+            'r2_test': round(float(r2_score(y_test_original, y_pred_original)),2),
+            'rmse_test': int(round(float(np.sqrt(mean_squared_error(y_test_original, y_pred_original))))),
+            'mae_test': int(round(float(mean_absolute_error(y_test_original, y_pred_original)))),
         }
 
         final_metrics  = {

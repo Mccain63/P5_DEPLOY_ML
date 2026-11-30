@@ -44,3 +44,7 @@ uvicorn main:app --host 127.0.0.1 --port 8080 --reload
 ```bash
 make test
 ```
+Pour générer le rapport de couverture de code :
+```bash
+make coverage
+```
