@@ -1,0 +1,884 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+        <meta name="author" content="Jerome Laloy">
+      
+      
+      
+        <link rel="prev" href="../api_endpoints/">
+      
+      
+        <link rel="next" href="../feature_engineering/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Schéma de la base de données - P5_DEPLOY_ML CONSOBAT Seattle</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#schema-de-la-base-de-donnees" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="P5_DEPLOY_ML CONSOBAT Seattle" class="md-header__button md-logo" aria-label="P5_DEPLOY_ML CONSOBAT Seattle" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            P5_DEPLOY_ML CONSOBAT Seattle
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Schéma de la base de données
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="P5_DEPLOY_ML CONSOBAT Seattle" class="md-nav__button md-logo" aria-label="P5_DEPLOY_ML CONSOBAT Seattle" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    P5_DEPLOY_ML CONSOBAT Seattle
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api_endpoints/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Données & Base de données
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Données & Base de données
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schéma de la base de données
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schéma de la base de données
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#diagramme-de-relation-entite-association-erd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagramme de relation entité-association (ERD)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#description-des-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Description des tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Description des tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#building_data-donnees-brutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BUILDING_DATA (Données brutes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cleaned_data-donnees-nettoyees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CLEANED_DATA (Données nettoyées)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#model_metrics-metriques-de-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MODEL_METRICS (Métriques de performance)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prediction_history-historique-des-predictions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PREDICTION_HISTORY (Historique des prédictions)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine Learning
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Machine Learning
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../feature_engineering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Engineering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#diagramme-de-relation-entite-association-erd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagramme de relation entité-association (ERD)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#description-des-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Description des tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Description des tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#building_data-donnees-brutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BUILDING_DATA (Données brutes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cleaned_data-donnees-nettoyees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CLEANED_DATA (Données nettoyées)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#model_metrics-metriques-de-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MODEL_METRICS (Métriques de performance)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prediction_history-historique-des-predictions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PREDICTION_HISTORY (Historique des prédictions)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="schema-de-la-base-de-donnees">Schéma de la base de données</h1>
+<p>Ce document décrit le schéma de la base de données utilisé par le projet ConsoBat. Le projet utilise une base de données PostgreSQL pour stocker les données des bâtiments et les résultats des prédictions.</p>
+<h2 id="diagramme-de-relation-entite-association-erd">Diagramme de relation entité-association (ERD)</h2>
+<p>Le diagramme suivant représente la structure principale des tables.</p>
+<pre><code class="language-mermaid">erDiagram
+    BUILDING_DATA {
+        int ose_building_id PK
+        int data_year
+        string building_type
+        string primary_property_type
+        string property_name
+        string address
+        string city
+        string state
+        string tax_parcel_id
+        int council_district_code
+        string neighborhood
+        float latitude
+        float longitude
+        int year_built
+        int number_of_floors
+        float property_gfa_total
+        float property_gfa_parking
+        float property_gfa_buildings
+        string compliance_status
+        string zip_code
+        float number_of_buildings
+        string list_of_all_property_use_types
+        string largest_property_use_type
+        float largest_property_use_type_gfa
+        string second_largest_property_use_type
+        float second_largest_property_use_type_gfa
+        string third_largest_property_use_type
+        float third_largest_property_use_type_gfa
+        float energy_star_score
+        float site_eui_kBtu_sf
+        float site_eui_wn_kBtu_sf
+        float source_eui_kBtu_sf
+        float source_eui_wn_kBtu_sf
+        float site_energy_use_kBtu
+        float site_energy_use_wn_kBtu
+        float steam_use_kBtu
+        float electricity_kWh
+        float electricity_kBtu
+        float natural_gas_therms
+        float natural_gas_kBtu
+        boolean default_data
+        string comments
+        string outlier
+        float total_ghg_emissions
+        float ghg_emissions_intensity
+    }
+
+    CLEANED_DATA {
+        int ose_building_id PK
+        int data_year
+        string primary_property_type
+        string city
+        string state
+        string neighborhood
+        float latitude
+        float longitude
+        int number_of_floors
+        float property_gfa_total
+        float property_gfa_parking
+        float property_gfa_buildings
+        string compliance_status_mapped
+        float number_of_buildings
+        string largest_property_use_type
+        float largest_property_use_type_gfa
+        float site_energy_use_wn_kbtu
+        float steam_use_kbtu
+        float electricity_kbtu
+        float natural_gas_kbtu
+        float total_ghg_emissions
+        float mono_multi_usage
+        string year_decade
+        string usage_...
+    }
+
+    MODEL_METRICS {
+        string target PK
+        float r2_train
+        float r2_train_std
+        float rmse_train
+        float rmse_train_std
+        float mae_train
+        float mae_train_std
+        float r2_test
+        float rmse_test
+        float mae_test
+        timestamp timestamp
+    }
+
+    PREDICTION_HISTORY {
+        int prediction_id PK
+        int ose_building_id FK
+        string target
+        float predicted_value
+        timestamp timestamp
+    }
+
+    BUILDING_DATA ||--|| CLEANED_DATA : &quot;est nettoyée en&quot;
+    BUILDING_DATA ||--o{ PREDICTION_HISTORY : &quot;fait l'objet de&quot;
+    MODEL_METRICS ||--o{ BUILDING_DATA : &quot;est liée à&quot;
+</code></pre>
+<h2 id="description-des-tables">Description des tables</h2>
+<h3 id="building_data-donnees-brutes"><code>BUILDING_DATA</code> (Données brutes)</h3>
+<p>Cette table stocke les données brutes importées à partir de fichiers CSV. Elle contient tous les champs définis dans le <code>BuildingSchema</code>.</p>
+<h3 id="cleaned_data-donnees-nettoyees"><code>CLEANED_DATA</code> (Données nettoyées)</h3>
+<p>Cette table contient les données traitées et nettoyées, spécifiquement préparées pour les modèles d'apprentissage automatique. Elle inclut les variables cibles :
+- <code>site_energy_use_wn_kbtu</code>
+- <code>total_ghg_emissions</code></p>
+<p>Elle contient également des variables dérivées:
+- <code>mono_multi_usage</code> : Indique si le bâtiment a un ou plusieurs types d'usage.
+- <code>compliance_status_mapped</code> : Statut de conformité transformé (ex: 'Bien', 'Mauvais_high', etc.).
+- <code>year_decade</code> : Décennie de construction (ex: '2010s').
+- <code>usage_...</code> : Colonnes pivotées représentant la part de chaque type d'usage dans la GFA.</p>
+<h3 id="model_metrics-metriques-de-performance"><code>MODEL_METRICS</code> (Métriques de performance)</h3>
+<p>Cette table stocke les résultats des évaluations de performance (validation croisée et test) pour chaque modèle entraîné.</p>
+<ul>
+<li><strong>Colonnes</strong> :<ul>
+<li><code>target</code> (string) : La variable cible (ex: <code>site_energy_use_wn_kbtu</code>).</li>
+<li><code>r2_train</code> / <code>r2_train_std</code> : Coefficient de détermination et son écart-type sur l'ensemble d'entraînement.</li>
+<li><code>rmse_train</code> / <code>rmse_train_std</code> : Erreur quadratique moyenne et son écart-type sur l'ensemble d'entraînement.</li>
+<li><code>mae_train</code> / <code>mae_train_std</code> : Erreur absolue moyenne et son écart-type sur l'ensemble d'entraînement.</li>
+<li><code>r2_test</code> : Coefficient de détermination sur l'ensemble de test.</li>
+<li><code>rmse_test</code> : Erreur quadratique moyenne sur l'ensemble de test.</li>
+<li><code>mae_test</code> : Erreur absolue moyenne sur l'ensemble de test.</li>
+<li><code>timestamp</code> : Date et heure de l'enregistrement des métriques.</li>
+</ul>
+</li>
+</ul>
+<h3 id="prediction_history-historique-des-predictions"><code>PREDICTION_HISTORY</code> (Historique des prédictions)</h3>
+<p>Cette table stocke l'historique des prédictions effectuées par l'API.</p>
+<ul>
+<li><strong>Colonnes</strong> :<ul>
+<li><code>prediction_id</code> (int) : Identifiant unique de la prédiction.</li>
+<li><code>ose_building_id</code> (int) : Identifiant du bâtiment (clé étrangère vers <code>BUILDING_DATA</code>).</li>
+<li><code>target</code> (string) : La variable cible prédite.</li>
+<li><code>predicted_value</code> (float) : La valeur prédite.</li>
+<li><code>timestamp</code> (timestamp) : Date et heure de la prédiction.</li>
+</ul>
+</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
