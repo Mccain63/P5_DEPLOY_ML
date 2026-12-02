@@ -35,7 +35,22 @@ class TestTrainingPipeline(unittest.TestCase):
                 # 4. Vérifier que le modèle est chargé correctement (test de lecture)
                 loaded_model = joblib.load(model_path)
                 self.assertIsNotNone(loaded_model, "Le modèle chargé est None")
-    
+
+                # 5. Vérifier col_types et feature_cols
+                col_types_path = os.path.join(MODEL_DIR, f'col_types_{target}.joblib')
+                feature_cols_path = os.path.join(MODEL_DIR, f'feature_cols_{target}.joblib')
+
+                self.assertTrue(os.path.exists(col_types_path),
+                                f"col_types manquant pour {target}")
+                self.assertTrue(os.path.exists(feature_cols_path),
+                                f"feature_cols manquant pour {target}")
+
+                col_types = joblib.load(col_types_path)
+                self.assertIn('numeric_features', col_types)
+                self.assertIn('categorical_features', col_types)
+                self.assertIsInstance(col_types['numeric_features'], list)
+                self.assertIsInstance(col_types['categorical_features'], list)
+
     def test_model_file_integrity(self):
         """Vérifie que les fichiers modèles ne sont pas corrompus."""
         for target in self.targets:

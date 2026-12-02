@@ -35,8 +35,9 @@ dependencies = [
     "python-multipart>=0.0.34",
 ]
 
-[tool.setuptools]
-packages = ["Modeling_Train_Predict", "Load_CSV_to_SQL", "API_FastAPI"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "API_FastAPI/src", "Modeling_Train_Predict/src", "Load_CSV_to_SQL/src"]
 
 [dependency-groups]
 dev = [

@@ -1,57 +1,66 @@
-from pydantic import BaseModel, Field
-from typing import Optional
+# --- File: Modeling_Train_Predict/src/schemas_predict.py ---
+from pydantic import BaseModel, Field, ConfigDict
+from typing import List, Optional
 import pandas as pd
+
+
+class BuildingFeatures(BaseModel):
+    """
+    Représente les caractéristiques (features) d'un bâtiment nécessaires
+    pour générer une prédiction. On n'inclut PAS les colonnes cibles (targets).
+    """
+    model_config = ConfigDict(
+        populate_by_name=True,
+        str_strip_whitespace=True,
+        coerce_numbers_to_str=False  # Important pour garder les types numériques
+    )
+
+    # Identifiants et Temps
+    ose_building_id: int = Field(..., alias="ose_building_id")
+    data_year: int = Field(..., alias="data_year")
+
+    # Caractéristiques Catégorielles (Strings)
+    building_type: str = Field(..., alias="building_type")
+    primary_property_type: str = Field(..., alias="primary_property_type")
+    neighborhood: str = Field(..., alias="neighborhood")
+    compliance_status: str = Field(..., alias="compliance_status")
+
+    # Caractéristiques de Taille et Structure (Numériques)
+    latitude: float = Field(..., alias="latitude")
+    longitude: float = Field(..., alias="longitude")
+    year_built: int = Field(..., alias="year_built")
+    number_of_floors: int = Field(..., alias="number_of_floors")
+    property_gfa_total: float = Field(..., alias="property_gfa_total")
+    property_gfa_parking: float = Field(..., alias="property_gfa_parking")
+    property_gfa_buildings: float = Field(..., alias="property_gfa_buildings")
+    number_of_buildings: Optional[float] = Field(default=0.0, alias="number_of_buildings")
+
+    # Caractéristiques d'Usage (C'est ici que la gestion des listes est cruciale)
+    # On attend une chaîne de caractères (ex: "office, retail")
+    list_of_all_property_use_types: Optional[str] = Field(default="other", alias="list_of_all_property_use_types")
+    largest_property_use_type: Optional[str] = Field(default="other", alias="largest_property_use_type")
+    largest_property_use_type_gfa: Optional[float] = Field(default=0.0, alias="largest_property_use_type_gfa")
+
+    second_largest_property_use_type: Optional[str] = Field(default="other", alias="second_largest_property_use_type")
+    second_largest_property_use_type_gfa: Optional[float] = Field(default=0.0,
+                                                                  alias="second_largest_property_use_type_gfa")
+
+    third_largest_property_use_type: Optional[str] = Field(default="other", alias="third_largest_property_use_type")
+    third_largest_property_use_type_gfa: Optional[float] = Field(default=0.0,
+                                                                 alias="third_largest_property_use_type_gfa")
+
 
 class BuildingPredictionInput(BaseModel):
     """
-    Schéma complet des données brutes nécessaires pour la prédiction.
-    Ce schéma est épuré de toute dépendance à la cible ou aux ratios.
+    Conteneur pour permettre la prédiction en masse (Batch Prediction).
+    L'utilisateur envoie une liste de bâtiments.
     """
-    # Identifiants (Optionnel, pour vos logs)
-    ose_building_id: Optional[int] = None
-
-    # Localisation & Temps (Sources pour year_decade et OneHot)
-    year_built: Optional[int] = Field(default=2000)
-    neighborhood: Optional[str] = Field(default="Unknown")
-    # Note: city et state sont supprimés dans le nettoyage et non utilisés
-    data_year: Optional[int] = Field(default=2016)
-
-    # Caractéristiques (Sources pour OneHot)
-    building_type: Optional[str] = Field(default="Unknown")
-    primary_property_type: Optional[str] = Field(default="Unknown")
-    number_of_floors: Optional[int] = Field(default=1)
-    number_of_buildings: Optional[float] = Field(default=1.0)
-
-    # Surface (Sources pour le log1p)
-    property_gfa_total: Optional[float] = Field(default=0.0)
-    property_gfa_parking: Optional[float] = Field(default=0.0)
-    property_gfa_buildings: Optional[float] = Field(default=0.0)
-
-    # Usages (Sources pour le Pivot/Weighted One-Hot)
-    largest_property_use_type: Optional[str] = Field(default="Unknown")
-    largest_property_use_type_gfa: Optional[float] = Field(default=0.0)
-    second_largest_property_use_type: Optional[str] = Field(default="Unknown")
-    second_largest_property_use_type_gfa: Optional[float] = Field(default=0.0)
-    third_largest_property_use_type: Optional[str] = Field(default="Unknown")
-    third_largest_property_use_type_gfa: Optional[float] = Field(default=0.0)
-    list_of_all_property_use_types: Optional[str] = Field(default="", description="Séparés par des virgules")
-
-    # Consommations (Sources pour le log1p)
-    steam_use_kBtu: Optional[float] = Field(default=0.0)
-    electricity_kBtu: Optional[float] = Field(default=0.0)
-    natural_gas_kBtu: Optional[float] = Field(default=0.0)
-
-    # Statut (Sources pour compliance_status_mapped)
-    compliance_status: Optional[str] = Field(default="Compliant")
-    outlier: Optional[str] = Field(default="None")
+    buildings: List[BuildingFeatures]
 
     def to_dataframe(self) -> pd.DataFrame:
         """
-        Convertit l'objet Pydantic en DataFrame compatible avec create_features.
+        Convertit la liste de bâtiments en DataFrame pour le traitement par le modèle.
         """
-        # On transforme le modèle en dictionnaire, en gérant les valeurs None
-        data = self.model_dump()
-        # On remplace les None par NaN pour que pandas les traite correctement
-        df = pd.DataFrame([data]).replace({None: pd.NA})
-        return df
-
+        # On convertit chaque objet BuildingFeatures en dictionnaire
+        data = [b.model_dump() for b in self.buildings]
+        return pd.DataFrame(data)

@@ -27,8 +27,8 @@ Pour générer les caractéristiques, le module `create_features` nécessite les
 
 | Colonne | Type | Description |
 | :--- | :--- | :--- |
-| `mono_multi_usage` | int | Compte le nombre d'usages (basé sur le nombre de virgules dans `list_of_all_property_use_types`). |
-| `usage_Type_*` | float | Valeur de la surface (GFA) pour un type d'usage spécifique (ex: `usage_Type_Residential`). |
+| `mono_multi_usage` | string | Compte le nombre d'usages (basé sur le nombre de virgules dans `list_of_all_property_use_types`). |
+| `usage_Type_{Catégorie}` | float | Valeur de la surface (GFA) pour un type d'usage spécifique (ex: `usage_Type_Residential`). usage_unknown (catégorie par défaut)|
 | `compliance_status_mapped` | string | Mapping métier de la conformité : <br> - `Bien` : Compliant & sans anomalie. <br> - `Bien_ancien` : Compliant & sans anomalie (cas spécifique). <br> - `Mauvais_high` : Non-Compliant & anomalie élevée. <br> - `Mauvais_low` : Non-Compliant & anomalie faible. <br> - `erreur` : Statut d'erreur détecté. <br> - `autre` : Autres cas. |
 | `year_decade` | string | Décennie de construction (ex: `1990s`). |
 
@@ -48,7 +48,7 @@ Le modèle reçoit un vecteur de caractéristiques après l'application du `Colu
 
 * **Numériques (Standardized) :**
     * `mono_multi_usage`
-    * `usage_Type_*`
+    * `usage_Type_{Catégorie}`
     * `property_gfa_total` (log)
     * `property_gfa_parking` (log)
     * `property_gfa_buildings` (log)
@@ -57,3 +57,23 @@ Le modèle reçoit un vecteur de caractéristiques après l'application du `Colu
     * `neighborhood_*`
     * `year_decade_*`
     * `compliance_status_mapped_*`
+
+La fonction `create_features()` retourne maintenant **5 valeurs** :
+
+| # | Nom | Type | Description |
+|---|---|---|---|
+| 1 | `X` | DataFrame | Features typées |
+| 2 | `y` | Series / None | Cible |
+| 3 | `preprocessor` | ColumnTransformer | Scaler + OneHot |
+| 4 | `numeric_features` | list[str] | Colonnes → StandardScaler |
+| 5 | `categorical_features` | list[str] | Colonnes → OneHotEncoder |
+
+## 4. Artefacts produits par `train_and_save()`
+
+| Fichier | Contenu |
+|---|---|
+| `models/consobat_model_{target}.joblib` | Pipeline sklearn (preprocessor + RF) |
+| `models/feature_cols_{target}.joblib` | `X.columns.tolist()` (ordre exact) |
+| `models/col_types_{target}.joblib` | `{"numeric_features": [...], "categorical_features": [...]}` |
+| `models/final_features_{target}.txt` | Noms post-`get_feature_names_out()` (audit) |
+| `model_metrics` (BDD) | R², RMSE, MAE (train CV + test) |
