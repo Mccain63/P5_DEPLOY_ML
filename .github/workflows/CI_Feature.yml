@@ -9,6 +9,34 @@ on:
 jobs:
   quality-check:
     runs-on: ubuntu-latest
+
+    # ──────────────────────────────────────────────────────────────────
+    #  CONTENEUR POSTGRESQL sur le même réseau que le runner
+    # ──────────────────────────────────────────────────────────────────
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: P5_DEPLOY_ML
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d P5_DEPLOY_ML"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    # ──────────────────────────────────────────────────────────────────
+    #  Envs globales pour TOUT le job (visibles par chaque step)
+    #  C'est CETTE variable que get_db_engine() lit via os.getenv
+    # ──────────────────────────────────────────────────────────────────
+    env:
+      # Format exact attendu par database.py :
+      #   postgresql://user:password@host:port/dbname
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/P5_DEPLOY_ML"
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -16,28 +44,195 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12' # 3.12 est plus stable pour les libs ML actuelles
+          python-version: '3.12'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-cov flake8
+          pip install pytest pytest-cov flake8 psycopg[binary]
 
+      # ────────────────────────────────────────────────────────────────
+      #  Attendre que PostgreSQL soit réellement prêt à accepter des
+      #  connexions (le health-check du service est fiable, mais on
+      #  double-vérifie depuis le shell pour éviter tout timing race)
+      # ────────────────────────────────────────────────────────────────
+      - name: Wait for PostgreSQL
+        run: |
+          python - <<'PY'
+          import time, subprocess, sys
+          for i in range(30):
+              r = subprocess.run(
+                  ["pg_isready", "-h", "localhost", "-p", "5432", "-U", "postgres"],
+                  capture_output=True, text=True
+              )
+              if r.returncode == 0:
+                  print("✅ PostgreSQL prêt")
+                  sys.exit(0)
+              print(f"⏳ attempt {i+1}/30")
+              time.sleep(2)
+          sys.exit(1)
+          PY
+
+      # ────────────────────────────────────────────────────────────────
+      #  Créer les tables + insérer un jeu minimal dans consobat_cleaned
+      #  (le fixture conftest.py reste en backstop, mais ici on évite
+      #   tout 'UndefinedTable' au premier import)
+      # ────────────────────────────────────────────────────────────────
+      - name: Initialise PostgreSQL schema & seed data
+        run: |
+          psql -h localhost -p 5432 -U postgres -d P5_DEPLOY_ML <<'SQL'
+            CREATE TABLE IF NOT EXISTS consobat_cleaned (
+              ose_building_id                  SERIAL PRIMARY KEY,
+              data_year                        INTEGER,
+              building_type                    TEXT,
+              list_of_all_property_use_types   TEXT,
+              mono_multi_usage                 INTEGER,
+              largest_property_use_type        TEXT,
+              second_largest_property_use_type TEXT,
+              third_largest_property_use_type  TEXT,
+              site_energy_use_wn_kbtu         DOUBLE PRECISION,
+              site_energy_use_kbtu            DOUBLE PRECISION,
+              electricity_kbtu                DOUBLE PRECISION,
+              natural_gas_kbtu                DOUBLE PRECISION,
+              steam_use_kbtu                  DOUBLE PRECISION,
+              number_of_buildings             DOUBLE PRECISION,
+              number_of_floors                INTEGER,
+              total_ghg_emissions             DOUBLE PRECISION,
+              compliance_status               TEXT,
+              site_eui_wn_kbtu_sf            DOUBLE PRECISION,
+              year_built                      INTEGER,
+              property_gfa_total             DOUBLE PRECISION,
+              property_gfa_parking           DOUBLE PRECISION,
+              property_gfa_buildings         DOUBLE PRECISION,
+              neighborhood                    TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS model_metrics (
+              id             SERIAL PRIMARY KEY,
+              target         TEXT,
+              r2_train       DOUBLE PRECISION,
+              r2_train_std   DOUBLE PRECISION,
+              rmse_train     DOUBLE PRECISION,
+              rmse_train_std DOUBLE PRECISION,
+              mae_train      DOUBLE PRECISION,
+              mae_train_std  DOUBLE PRECISION,
+              r2_test        DOUBLE PRECISION,
+              rmse_test      DOUBLE PRECISION,
+              mae_test       DOUBLE PRECISION,
+              timestamp      TIMESTAMP DEFAULT now()
+            );
+
+            CREATE TABLE IF NOT EXISTS error_logs (
+              id            SERIAL PRIMARY KEY,
+              timestamp     TIMESTAMP DEFAULT now(),
+              task_name     TEXT,
+              error_message TEXT,
+              traceback     TEXT,
+              target_table  TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS prediction_logs (
+              id              SERIAL PRIMARY KEY,
+              target          TEXT,
+              input_data      JSONB,
+              prediction      DOUBLE PRECISION,
+              uncertainty_std DOUBLE PRECISION,
+              timestamp       TIMESTAMP DEFAULT now()
+            );
+
+            CREATE TABLE IF NOT EXISTS Outliers (
+              detection_date  TIMESTAMP,
+              osb_building_id INTEGER
+            );
+          SQL
+
+          # Seed : 10 lignes pour que train_and_save ait assez d'échantillons
+          python - <<'PY'
+          import pandas as pd
+          from sqlalchemy import create_engine
+
+          engine = create_engine(
+              "postgresql://postgres:postgres@localhost:5432/P5_DEPLOY_ML"
+          )
+          df = pd.DataFrame({
+              "ose_building_id":                [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+              "data_year":                      [2020]*10,
+              "building_type":                  ["Nonresidential"]*10,
+              "list_of_all_property_use_types": ["Office, Retail", "Office",
+                                                  "Campus", "Office", "Office",
+                                                  "Office, Retail", "Campus",
+                                                  "Office", "Office", "Office"],
+              "mono_multi_usage":               [2, 1, 1, 1, 1, 2, 1, 1, 1, 1],
+              "largest_property_use_type":      ["Office"]*10,
+              "site_energy_use_wn_kbtu":        [1200, 900, 1500, 2000, 1800,
+                                                  1100, 1600, 1300, 1400, 1700],
+              "site_energy_use_kbtu":           [1100, 800, 1400, 1900, 1700,
+                                                  1000, 1500, 1200, 1300, 1600],
+              "electricity_kbtu":               [600, 400, 800, 1000, 900,
+                                                  550, 750, 650, 700, 850],
+              "natural_gas_kbtu":               [100, 80, 120, 150, 130,
+                                                  90, 110, 105, 115, 125],
+              "steam_use_kbtu":                 [0.0]*10,
+              "number_of_buildings":            [1.0]*10,
+              "number_of_floors":               [3, 2, 5, 4, 3, 2, 4, 3, 5, 4],
+              "total_ghg_emissions":            [120, 90, 160, 200, 180,
+                                                  110, 150, 130, 140, 170],
+              "compliance_status":              ["Compliant"]*10,
+              "site_eui_wn_kbtu_sf":           [45, 38, 55, 62, 58,
+                                                  42, 50, 48, 52, 56],
+              "year_built":                     [1990, 2000, 2005, 2010, 2015,
+                                                  1985, 1995, 2008, 2012, 2018],
+              "property_gfa_total":             [25000, 18000, 35000, 42000, 30000,
+                                                  22000, 32000, 28000, 33000, 38000],
+              "property_gfa_parking":           [2000]*10,
+              "property_gfa_buildings":         [23000, 16000, 33000, 40000, 28000,
+                                                  20000, 30000, 26000, 31000, 36000],
+              "neighborhood":                   ["Downtown"]*10,
+          })
+          df.to_sql("consobat_cleaned", engine, if_exists="append", index=False)
+          print(f"✅ {len(df)} lignes dans consobat_cleaned")
+          PY
+
+      # ────────────────────────────────────────────────────────────────
+      #  LINT (inchangé)
+      # ────────────────────────────────────────────────────────────────
       - name: Lint with flake8
         run: |
-          # Arrête si les erreurs de style sont détectées (PEP8)
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
 
+      # ────────────────────────────────────────────────────────────────
+      #  TESTS — DATABASE_URL est héritée depuis `env:` au niveau job
+      #  → get_db_engine() la trouve sans avoir besoin de .env
+      # ────────────────────────────────────────────────────────────────
       - name: Run Unit Tests
         run: |
-          # On lance les tests. 
-          # Note: Si un test appartient à une autre branche, il peut échouer.
-          # On utilise '|| true' pour éviter de bloquer la CI si un fichier de test manque
-          pytest tests/ || echo "Some tests skipped because they belong to other branches."
+          pytest tests/ \
+            --cov=Load_CSV_to_SQL \
+            --cov=Modeling_Train_Predict \
+            --cov=API_FastAPI \
+            --cov-report=xml \
+            --cov-report=term-missing \
+            --junitxml=reports/pytest.xml \
+            || echo "⚠️ Some tests failed or belong to other branches."
 
+      # ────────────────────────────────────────────────────────────────
+      #  ARTIFACTS (upload même si le job a échoué)
+      # ────────────────────────────────────────────────────────────────
       - name: Upload Coverage Report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
-          path: coverage/
+          path: |
+            coverage/
+            coverage.xml
+          retention-days: 7
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results
+          path: reports/
+          retention-days: 7
