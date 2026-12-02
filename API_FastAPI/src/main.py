@@ -262,62 +262,72 @@ async def predict_all(
     results = {}
     input_df = data.to_dataframe()
 
-    feature_cols_map = {
-        "site_energy_use_wn_kbtu": os.path.join(MODEL_DIR, "feature_cols_site_energy_use_wn_kbtu.joblib"),
-        "total_ghg_emissions": os.path.join(MODEL_DIR, "feature_cols_total_ghg_emissions.joblib")
-    }
-
-    for target in MODELS.keys():
+    for target in MODELS:
         if MODELS[target] is None:
             continue
 
         try:
-            # 1. Feature Engineering
-            X, _, _ = create_features(
+            # ---------- 1. Feature Engineering (types déjà corrects) ----------
+            X, _, _, _, _ = create_features(
                 input_df,
                 target=target,
-                usage_columns_to_align=None
+                usage_columns_to_align=None,
             )
 
-            # 2. REINDEXATION
-            if os.path.exists(feature_cols_map[target]):
-                expected_cols = joblib.load(feature_cols_map[target])
+            # ---------- 2. Reindexation sur les colonnes de l'entraînement ----------
+            feature_cols_path = os.path.join(
+                MODEL_DIR, f"feature_cols_{target}.joblib"
+            )
+            col_types_path = os.path.join(
+                MODEL_DIR, f"col_types_{target}.joblib"
+            )
 
-                # On force X à avoir exactement les colonnes du modèle
+            if os.path.exists(feature_cols_path):
+                expected_cols = joblib.load(feature_cols_path)
                 X = X.reindex(columns=expected_cols)
 
-                # On remplit les colonnes créées par le reindex (qui sont des NaN)
-                for col in X.columns:
-                    # On tente une conversion numérique forcée pour tester la colonne
-                    # errors='coerce' transforme les chaînes de caractères en NaN
-                    numeric_check = pd.to_numeric(X[col], errors='coerce')
+            # ---------- 3. Typage PAR LA LISTE SAUVÉEE (plus de mots-clés) ----------
+            if os.path.exists(col_types_path):
+                col_types = joblib.load(col_types_path)
+                numeric_cols = col_types["numeric_features"]
+                categorical_cols = col_types["categorical_features"]
 
-                    # Si la colonne contient au moins une valeur numérique valide
-                    if not numeric_check.isna().all():
-                        X[col] = X[col].fillna(0)
-                    else:
-                        # Sinon, c'est une colonne catégorielle
-                        X[col] = X[col].fillna('Unknown')
-            else:
-                logger.warning(f"⚠️ Fichier de colonnes manquant pour {target}")
+                for col in numeric_cols:
+                    if col in X.columns:
+                        X[col] = pd.to_numeric(X[col], errors="coerce").fillna(0.0)
 
-            # 3. Prédiction de base
-            prediction = MODELS[target].predict(X)[0]
+                for col in categorical_cols:
+                    if col in X.columns:
+                        X[col] = (
+                            X[col]
+                            .astype(str)
+                            .str.strip()
+                            .str.lower()
+                            .replace({"nan": "unknown", "none": "unknown",
+                                      "NaN": "unknown", "None": "unknown",
+                                      "": "unknown"})
+                            .fillna("unknown")
+                        )
 
-            # 4. Calcul de l'incertitude (DOIT être dans le try)
+                print(f"✅ Typage par liste sauveée terminé pour {target}")
+
+            # 4. Prédiction de base
+            prediction = float(MODELS[target].predict(X)[0])
+
+            # 5. Calcul de l'incertitude
             regressor = MODELS[target].named_steps['regressor']
-            X_transformed = MODELS[target].named_steps['preprocessor'].transform(X)
-            per_tree_preds = np.array([tree.predict(X_transformed) for tree in regressor.estimators_]).flatten()
-            per_tree_preds = per_tree_preds.astype(float)
+            X_trans = MODELS[target].named_steps['preprocessor'].transform(X)
+            per_tree   = np.array(
+                [t.predict(X_trans) for t in regressor.estimators_]
+            ).flatten().astype(float)
 
-            std_dev = float(np.std(per_tree_preds))
-
+            std_dev = float(np.std(per_tree))
             conf_interval = {
-                "min": float(prediction - (1.96 * std_dev)),
-                "max": float(prediction + (1.96 * std_dev))
+                "min": float(prediction - 1.96 * std_dev),
+                "max": float(prediction + 1.96 * std_dev),
             }
 
-            # 4. Stockage du résultat (DOIT être dans le try)
+            # 6. Stockage du résultat
             results[target] = SinglePrediction(
                 target=target,
                 prediction=float(prediction),
@@ -326,7 +336,7 @@ async def predict_all(
                 confidence_interval_95=conf_interval
             )
 
-            # 5. Log en tâche de fond (DOIT être dans le try)
+            # 7. Log en tâche de fond
             background_tasks.add_task(
                 log_prediction_to_db,
                 target=target,
@@ -336,16 +346,13 @@ async def predict_all(
             )
 
         except Exception as e:
-            logger.error(f"Erreur sur la cible {target}: {e}")
+            logger.error(f"Erreur sur la cible {target}: {e}", exc_info=True)
             continue
 
     if not results:
         raise HTTPException(status_code=503, detail="Aucun modèle disponible pour la prédiction.")
 
     return DoublePredictionResponse(predictions=results)
-
-# --- ROUTER POUR L'UPLOAD CSV ---
-router = APIRouter()
 
 @router.post(
     "/upload-csv/",

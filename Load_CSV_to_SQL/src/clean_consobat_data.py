@@ -1,6 +1,7 @@
+import json
 import pandas as pd
 
-from sqlalchemy import text
+from sqlalchemy import text,inspect
 from datetime import datetime
 
 
@@ -93,7 +94,7 @@ def clean_data(df, engine):
 
     # --- ÉTAPE 0 : NORMALISATION ---
     df_cleaned.columns = df_cleaned.columns.str.strip().str.lower()
-    for col in df_cleaned.select_dtypes(include=['object']).columns:
+    for col in df_cleaned.select_dtypes(include=['object', 'str']).columns:
         df_cleaned[col] = df_cleaned[col].astype(str).str.strip().str.lower()
 
     try:
@@ -112,7 +113,13 @@ def clean_data(df, engine):
 
         # --- C. CORRECTIONS MANUELLES DES DONNÉES (D'après votre notebook) ---
         # Les corrections s'appliquent uniquement pour l'année 2016
-        mask_2016 = (df_cleaned['data_year'] == 2016)
+        if 'data_year' in df_cleaned.columns:
+            df_cleaned['data_year'] = pd.to_numeric(
+                df_cleaned['data_year'], errors='coerce'
+            )
+            mask_2016 = (df_cleaned['data_year'] == 2016)
+        else:
+            mask_2016 = pd.Series(False, index=df_cleaned.index)
 
         # Correction ID 21611 (Nombre d'étages)
         df_cleaned.loc[mask_2016 & (df_cleaned['ose_building_id'] == 21611), 'number_of_floors'] = 1
@@ -174,40 +181,68 @@ def clean_data(df, engine):
     print(f"✅ Nettoyage terminé.")
     return df_cleaned
 
-
 def load_data(df, target_table, engine):
-    """Étape 3 : Chargement des données nettoyées vers PostgreSQL avec gestion des doublons (Upsert)."""
-    print(f"--- [3/3] Chargement dans la table : {target_table} ---")
+    """Étape 3 : Chargement sécurisé avec Upsert via une table temporaire."""
+
     if df.empty:
         print("⚠️ Le DataFrame est vide, aucun chargement effectué.")
         return
 
+    print(f"--- [3/3] Chargement dans la table : {target_table} ---")
+
+    # --- ÉTAPE CRUCIALE : Préparation des données (Gestion des listes/JSON) ---
+    # On convertit les colonnes de type 'list' en chaînes JSON pour PostgreSQL
+    df_to_load = df.copy()
+    for col in df_to_load.columns:
+        if df_to_load[col].apply(lambda x: isinstance(x, list)).any():
+            print(f"  -> Conversion de la colonne '{col}' en format JSON")
+            df_to_load[col] = df_to_load[col].apply(lambda x: json.dumps(x) if isinstance(x, list) else x)
+
+    inspector = inspect(engine)
+
     try:
-        # --- STRATÉGIE UPSERT (Delete-then-Insert) ---
-        # 1. Création d'une table temporaire pour les nouvelles données
-        temp_table = f"temp_{target_table}"
-        df.to_sql(temp_table, engine, if_exists='replace', index=False)
+        with engine.begin() as conn:  # Début d'une transaction (Commit auto à la fin)
 
-        # 2. Suppression des lignes existantes dans la table cible qui ont le même couple (ose_building_id, data_year)
-        # Cela garantit qu'on ne crée pas de doublons lors du mode 'append'
-        delete_query = f"""
-            DELETE FROM {target_table}
-            WHERE (ose_building_id, data_year) IN (
-                SELECT ose_building_id, data_year FROM {temp_table}
-            );
-        """
-        with engine.begin() as conn:
-            conn.execute(text(delete_query))
-            # 3. Insertion des nouvelles données
-            df.to_sql(target_table, engine, if_exists='append', index=False, method='multi')
+            if not inspector.has_table(target_table):
+                # Cas 1 : La table n'existe pas, création simple
+                print(f"  -> La table {target_table} n'existe pas. Création...")
+                df_to_load.to_sql(target_table, conn, index=False)
+                print("✅ Table créée avec succès.")
 
-        # 4. Suppression de la table temporaire
-        with engine.begin() as conn:
-            conn.execute(text(f"DROP TABLE {temp_table};"))
+            else:
+                # Cas 2 : La table existe, on fait un Upsert
+                temp_table = f"temp_{target_table}"
+                print(f"  -> Création de la table temporaire : {temp_table}")
 
-        print(f"✅ Chargement terminé : {len(df)} lignes traitées dans '{target_table}'.")
+                # 1. Charger les données dans la table temporaire
+                df_to_load.to_sql(temp_table, conn, if_exists='replace', index=False)
+
+                # 2. Construire la requête d'Upsert (PostgreSQL)
+                # On suppose que 'ose_building_id' est votre clé unique/primaire
+                cols = ", ".join([f'"{c}"' for c in df_to_load.columns])
+                update_stmt = ", ".join(
+                    [f'"{c}" = EXCLUDED."{c}"' for c in df_to_load.columns if c != 'ose_building_id'])
+
+                upsert_query = f"""
+                    INSERT INTO {target_table} ({cols})
+                    SELECT {cols} FROM {temp_table}
+                    ON CONFLICT (ose_building_id) 
+                    DO UPDATE SET {update_stmt};
+                """
+
+                # 3. Exécuter l'upsert
+                print(f"  -> Exécution de l'Upsert sur {target_table}...")
+                conn.execute(text(upsert_query))
+
+                # 4. Supprimer la table temporaire
+                conn.execute(text(f"DROP TABLE {temp_table};"))
+                print("✅ Upsert terminé avec succès.")
+
     except Exception as e:
-        raise Exception(f"❌ Erreur lors du chargement (Upsert) : {e}")
+        print(f"❌ ERREUR CRITIQUE lors du chargement : {e}")
+        # Grâce à 'with engine.begin()', si une erreur survient,
+        # la transaction est annulée (Rollback) et la table cible reste intacte.
+        raise e
 
 
 def validate_data_quality(df, expected_columns):

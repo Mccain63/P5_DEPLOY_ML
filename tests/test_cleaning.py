@@ -1,52 +1,103 @@
+import os
+import sys
 import unittest
 import pandas as pd
-import sys
-import os
+from unittest.mock import patch, MagicMock
 
-# Ajout de la racine pour les imports
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+# --- Chemins ---
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+for _d in (_ROOT,
+           os.path.join(_ROOT, "Load_CSV_to_SQL", "src"),
+           os.path.join(_ROOT, "Modeling_Train_Predict", "src"),
+           os.path.join(_ROOT, "API_FastAPI", "src")):
+    if _d not in sys.path:
+        sys.path.insert(0, _d)
 
 from Load_CSV_to_SQL.src.clean_consobat_data import clean_data
+
 
 class TestCleaningPipeline(unittest.TestCase):
 
     def setUp(self):
-        """Prépare un faux DataFrame pour les tests."""
-        # On crée un DataFrame qui contient TOUTES les colonnes nécessaires pour éviter les KeyError
-        # On s'assure que les types de bâtiments permettent de passer le filtre (Nonresidential ou Campus)
         self.data = pd.DataFrame({
-            'ose_building_id': [1, 2, 3, 4],
-            'building_type': ['Nonresidential', 'Campus', 'Residential', 'Nonresidential'],
-            'list_of_all_property_use_types': ['Office', 'Campus', 'Office', 'Office, Retail'],
-            'address': ['Addr1', 'Addr2', 'Addr3', 'Addr4'],
-            'site_energy_use_wn_kbtu': [100, 200, 300, 400],
-            'site_energy_use_kbtu': [110, 210, 310, 410],
-            'electricity_kbtu': [50, 100, 150, 200],
-            'number_of_buildings': [1, 1, 1, 1],
-            'largest_property_use_type': ['Office', 'Campus', 'Office', 'Office'],
-            'total_ghg_emissions': [10, 20, 30, 40],
-            'compliance_status': ['Compliant', 'Compliant', 'Compliant', 'Compliant'],
-            'number_of_floors': [1, 1, 1, 1]
+            "ose_building_id": [1, 2, 3, 4],
+            "data_year": [2020, 2020, 2020, 2020],
+            "building_type": [
+                "Nonresidential", "Campus",
+                "Residential", "Nonresidential",
+            ],
+            "list_of_all_property_use_types": [
+                "Office", "Campus", "Office", "Office, Retail",
+            ],
+            "address": ["Addr1", "Addr2", "Addr3", "Addr4"],
+            "city": ["Seattle", "Seattle", "Portland", "Portland"],
+            "state": ["WA", "WA", "OR", "OR"],
+            "site_energy_use_wn_kbtu": [100.0, 200.0, 300.0, 400.0],
+            "site_energy_use_kbtu": [110.0, 210.0, 310.0, 410.0],
+            "electricity_kbtu": [50.0, 100.0, 150.0, 200.0],
+            "natural_gas_kbtu": [10.0, 20.0, 30.0, 40.0],
+            "steam_use_kbtu": [0.0, 0.0, 0.0, 0.0],
+            "number_of_buildings": [1.0, 1.0, 1.0, 1.0],
+            "number_of_floors": [1, 1, 1, 1],
+            "largest_property_use_type": [
+                "Office", "Campus", "Office", "Office",
+            ],
+            "total_ghg_emissions": [10.0, 20.0, 30.0, 40.0],
+            "compliance_status": [
+                "Compliant", "Compliant", "Compliant", "Compliant",
+            ],
+            "site_eui_wn_kbtu_sf": [50.0, 60.0, 70.0, 80.0],
         })
+        self.mock_engine = MagicMock()
 
-    def test_column_drop(self):
-        """Vérifie que la colonne 'address' est bien supprimée (elle est dans la liste to_remove)."""
-        cleaned_df, _ = clean_data(self.data)
-        self.assertNotIn('address', cleaned_df.columns)
+    # ──────────────────────────────────────────────────────────────
+    #  Utilitaire : le mock doit PERMETTRE au DataFrame déjà
+    #  transformé (filtré, mono_multi_usage calculé, …) de
+    #  traverser handle_outliers_and_negatives intact.
+    # ──────────────────────────────────────────────────────────────
+    @staticmethod
+    def _passthrough(df, *args, **kwargs):
+        """Retourne le DataFrame entrant sans modification (simule
+        un handle_outliers_and_negatives qui ne supprime rien)."""
+        return df.copy()
 
-    def test_row_count(self):
-        """Vérifie que le nettoyage ne supprime pas accidentellement tout le monde."""
-        cleaned_df, _ = clean_data(self.data)
+    @patch("Load_CSV_to_SQL.src.clean_consobat_data.handle_outliers_and_negatives")
+    def test_column_drop(self, mock_outliers):
+        # ✅ Le mock laisse passer le DataFrame déjà nettoyé
+        mock_outliers.side_effect = self._passthrough
+
+        cleaned_df = clean_data(self.data, self.mock_engine)
+
+        self.assertNotIn("address", cleaned_df.columns)
+        self.assertNotIn("city", cleaned_df.columns)
+        self.assertNotIn("state", cleaned_df.columns)
+        self.assertNotIn("building_type", cleaned_df.columns)
+
+    @patch("Load_CSV_to_SQL.src.clean_consobat_data.handle_outliers_and_negatives")
+    def test_row_count(self, mock_outliers):
+        mock_outliers.side_effect = self._passthrough
+
+        cleaned_df = clean_data(self.data, self.mock_engine)
+
         self.assertGreater(len(cleaned_df), 0)
+        # 2 Nonresidential + 1 Campus conservés, Residential exclu
+        self.assertEqual(len(cleaned_df), 3)
 
-    def test_mono_multi_usage_calculation(self):
-        """Vérifie le calcul de la colonne mono_multi_usage sur une ligne multi-usage."""
-        cleaned_df, _ = clean_data(self.data)
-        # L'ID 4 est 'Nonresidential', donc il est conservé par le filtre.
-        # Sa valeur 'Office, Retail' doit donner 2 usages via le calcul : count(',') + 1
-        multi_usage_row = cleaned_df[cleaned_df['list_of_all_property_use_types'].str.contains('Retail', na=False)]
+    @patch("Load_CSV_to_SQL.src.clean_consobat_data.handle_outliers_and_negatives")
+    def test_mono_multi_usage_calculation(self, mock_outliers):
+        mock_outliers.side_effect = self._passthrough
 
-        self.assertFalse(multi_usage_row.empty, "La ligne multi-usage a été supprimée par erreur")
-        self.assertEqual(multi_usage_row['mono_multi_usage'].iloc[0], 2)
-if __name__ == '__main__':
+        cleaned_df = clean_data(self.data, self.mock_engine)
+
+        # ✅ La normalisation a tout mis en minuscules → chercher "retail"
+        multi = cleaned_df[
+            cleaned_df["list_of_all_property_use_types"]
+            .str.contains("retail", case=False, na=False)
+        ]
+        self.assertFalse(multi.empty,
+                         "Aucun multi-usage 'retail' trouvé après nettoyage")
+        self.assertEqual(int(multi["mono_multi_usage"].iloc[0]), 2)
+
+
+if __name__ == "__main__":
     unittest.main()

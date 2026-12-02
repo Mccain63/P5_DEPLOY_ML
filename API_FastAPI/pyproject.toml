@@ -16,6 +16,7 @@ dependencies = [
     "psycopg[binary]",
     "python-multipart",
     "joblib>=1.6.0",
+    "requests>=2.34.2",
 ]
 
 [build-system]

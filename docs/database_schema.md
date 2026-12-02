@@ -56,32 +56,37 @@ erDiagram
         float ghg_emissions_intensity
     }
 
+erDiagram
     CLEANED_DATA {
         int ose_building_id PK
         int data_year
         string primary_property_type
-        string city
-        string state
         string neighborhood
         float latitude
         float longitude
+        int year_built
+        float number_of_buildings
         int number_of_floors
         float property_gfa_total
         float property_gfa_parking
         float property_gfa_buildings
-        string compliance_status_mapped
-        float number_of_buildings
+        string compliance_status
+        string list_of_all_property_use_types
         string largest_property_use_type
         float largest_property_use_type_gfa
+        string second_largest_property_use_type
+        float second_largest_property_use_type_gfa
+        string third_largest_property_use_type
+        float third_largest_property_use_type_gfa
         float site_energy_use_wn_kbtu
         float steam_use_kbtu
         float electricity_kbtu
         float natural_gas_kbtu
+        string outlier
         float total_ghg_emissions
-        float mono_multi_usage
-        string year_decade
-        string usage_...
+        int mono_multi_usage
     }
+
 
     MODEL_METRICS {
         string target PK
@@ -94,15 +99,29 @@ erDiagram
         float r2_test
         float rmse_test
         float mae_test
-        timestamp timestamp
+        timestamp timestamp PK
     }
 
     PREDICTION_HISTORY {
-        int prediction_id PK
-        int ose_building_id FK
-        string target
+        int id SERIAL PK
         float predicted_value
+        jsonb input_data
+        float uncertainty_std
         timestamp timestamp
+    }
+
+    ERROR_LOGS {
+        int id PK
+        timestamp timestamp
+        string task_name
+        string error_message
+        string traceback
+        string target_table
+    }
+
+    OUTLIERS {
+        string detection_date
+        ...
     }
 
     BUILDING_DATA ||--|| CLEANED_DATA : "est nettoyée en"
@@ -126,6 +145,8 @@ Elle contient également des variables dérivées:
 - `year_decade` : Décennie de construction (ex: '2010s').
 - `usage_...` : Colonnes pivotées représentant la part de chaque type d'usage dans la GFA.
 
+note :compliance_status_mapped, year_decade et usage_Type_* sont des features dérivées produites par create_features() au moment de l'entraînement / de la prédiction. Elles ne sont pas stockées en BDD.
+
 ### `MODEL_METRICS` (Métriques de performance)
 Cette table stocke les résultats des évaluations de performance (validation croisée et test) pour chaque modèle entraîné.
 
@@ -143,8 +164,7 @@ Cette table stocke les résultats des évaluations de performance (validation cr
 Cette table stocke l'historique des prédictions effectuées par l'API.
 
 - **Colonnes** :
-    - `prediction_id` (int) : Identifiant unique de la prédiction.
-    - `ose_building_id` (int) : Identifiant du bâtiment (clé étrangère vers `BUILDING_DATA`).
-    - `target` (string) : La variable cible prédite.
+    - `prediction_id` (int) : Identifiant unique de la prédiction. SERIAL PK
     - `predicted_value` (float) : La valeur prédite.
+      (input_data JSONB, uncertainty_std FLOAT)
     - `timestamp` (timestamp) : Date et heure de la prédiction.

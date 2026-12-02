@@ -20,5 +20,5 @@ Le projet est organisé en plusieurs modules spécialisés :
 - **Base de données** : PostgreSQL
 - **Apprentissage automatique** : Scikit-learn, Joblib, NumPy, Pandas
 - **Traitement de données** : Pandas, SQLAlchemy
-- **Gestion de l'environnement** : Poetry/Pip (via `pyproject.toml` et `requirements.txt`)
+- **Gestion de l'environnement** : uv` (recommandé) ou `pip` / `poetry`
 - **Documentation** : MkDocs

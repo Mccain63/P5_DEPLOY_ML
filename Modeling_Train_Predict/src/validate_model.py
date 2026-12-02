@@ -2,6 +2,7 @@ import os
 import sys
 import joblib
 import pandas as pd
+import numpy as np
 import logging
 from pathlib import Path
 from sklearn.metrics import r2_score  # Importé en haut pour la performance
@@ -35,7 +36,7 @@ def validate_model(target: str):
 
     # Définition du chemin du modèle pour cette cible spécifique
     # On suppose que vos modèles sont nommés : model_site_energy_use_wn_kbtu.joblib
-    model_path = MODEL_DIR / f"model_{target}.joblib"
+    model_path = MODEL_DIR / f"consobat_model_{target}.joblib"
 
     if not model_path.exists():
         logger.error(f"❌ Fichier modèle introuvable : {model_path}")
@@ -57,11 +58,13 @@ def validate_model(target: str):
 
         # 7. Préparation des données (Feature Engineering)
         # On suppose que create_features retourne X (features) et y (target)
-        X, y, _ = create_features(df, target=target)
+        X, y, _, _, _ = create_features(df, target=target)
 
-        # 8. Prédiction et calcul du score
-        y_pred = model_pipeline.predict(X)
-        current_r2 = r2_score(y, y_pred)
+        # 8. Prédiction
+        y_pred_log = model_pipeline.predict(X)
+        y_original = np.expm1(y)
+        y_pred_original = np.expm1(y_pred_log)
+        current_r2 = r2_score(y_original, y_pred_original)
 
         logger.info(f"📊 Score R2 actuel pour {target} : {current_r2:.4f}")
 

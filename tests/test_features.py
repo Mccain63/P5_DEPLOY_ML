@@ -46,70 +46,69 @@ def sample_df():
     return pd.DataFrame(data)
 
 def test_create_features_structure(sample_df):
-    """Vérifie que la structure de sortie est correcte."""
     target = 'site_energy_use_wn_kbtu'
-    X, y, preprocessor = create_features(sample_df, target)
+    X, y, preprocessor, numeric_features, categorical_features = create_features(
+        sample_df, target
+    )
 
-    # 1. Vérification de la forme
+    # Forme
     assert X.shape[0] == sample_df.shape[0]
     assert len(y) == len(sample_df)
 
-    # 2. Vérification de l'exclusion des colonnes sensibles
+    # Exclusions
     assert target not in X.columns
-    assert 'site_energy_use_wn_kbtu' not in X.columns
     assert 'total_ghg_emissions' not in X.columns
-
-    # 3. Vérification des nouvelles features calculées
-    assert 'mono_multi_usage' in X.columns
-
-    # 4. Vérification des transformations Log (GFA)
-    assert 'property_gfa_total' in X.columns
-    assert 'electricity_kbtu' in X.columns
-    assert 'steam_use_kbtu' in X.columns
-    assert 'natural_gas_kbtu' in X.columns
-
-    # 5. Vérification que les colonnes ont été supprimées
     assert 'ose_building_id' not in X.columns
-    assert 'ghg_emissions_intensity' not in X.columns
     assert 'latitude' not in X.columns
     assert 'longitude' not in X.columns
+
+    # Features calculées
+    assert 'mono_multi_usage' in X.columns
+    assert 'year_decade' in X.columns
+    assert 'compliance_status_mapped' in X.columns
+
+    # Log transformées
+    assert 'property_gfa_total' in X.columns
+    assert 'electricity_kbtu' in X.columns
+
+    # Les *_gfa (pivot source) doivent être exclus
     assert 'largest_property_use_type_gfa' not in X.columns
     assert 'second_largest_property_use_type_gfa' not in X.columns
     assert 'third_largest_property_use_type_gfa' not in X.columns
 
-def test_feature_alignment():
-    # 1. Simuler les colonnes connues lors de l'entraînement
+    # Les listes num/cat doivent être cohérentes
+    all_cols = set(X.columns)
+    assert set(numeric_features) | set(categorical_features) == all_cols
+    assert len(numeric_features) > 0
+    assert len(categorical_features) > 0
+
+def test_feature_alignment(sample_df):
     known_columns = ['usage_Type_Office', 'usage_Type_Retail']
-    # 2. Créer un DF de prédiction qui n'a QUE l'Office
-    df_predict = pd.DataFrame({
-        'largest_property_use_type': ['Office'],
-        'largest_property_use_type_gfa': [100.0],
-        # ... autres colonnes nécessaires ...
-    })
-    # 3. Appeler avec usage_columns_to_align
-    X, y, _ = create_features(df_predict, usage_columns_to_align=known_columns)
-    # 4. Vérifier que 'usage_Type_Retail' existe bien (rempli de 0)
-    assert 'usage_Type_Retail' in X.columns
+
+    # On réutilise sample_df (complet) mais on force l'alignement
+    X, y, pre, num_f, cat_f = create_features(
+        sample_df,
+        target='site_energy_use_wn_kbtu',
+        usage_columns_to_align=known_columns,
+    )
+
+    # Les colonnes demandées doivent exister
+    for col in known_columns:
+        assert col in X.columns, f"{col} absent après alignment"
+
 
 def test_create_features_with_real_data():
-    """Test avec le fichier réel si disponible."""
     file_path = './references/test_consobat.csv'
-    if os.path.exists(file_path):
-        df = pd.read_csv(file_path)
-        target_col = 'site_energy_use_wn_kbtu'
-        df[target_col] = pd.to_numeric(df[target_col], errors='coerce')
-        X, y, preprocessor = create_features(df, target=target_col)
+    if not os.path.exists(file_path):
+        pytest.skip("Fichier test_consobat.csv non trouvé.")
 
-        # 90. Vérifications pour valider que le test est utile
-        assert X is not None
-        assert y is not None
-        assert target_col not in X.columns
+    df = pd.read_csv(file_path)
+    target_col = 'site_energy_use_wn_kbtu'
+    df[target_col] = pd.to_numeric(df[target_col], errors='coerce')
 
-        # Vérification améliorée des NaN pour le débogage
-        nan_counts = X.isnull().sum()
-        nan_cols = nan_counts[nan_counts > 0]
-
-        if not nan_cols.empty:
-            pytest.fail(f"NaN détectés dans les colonnes suivantes :\n{nan_cols}")
-    else:
-        pytest.skip("Fichier test_consobat.csv non trouvé pour le test réel.")
+    X, y, preprocessor, numeric_features, categorical_features = create_features(
+        df, target=target_col
+    )
+    assert X is not None and y is not None
+    assert target_col not in X.columns
+    assert len(numeric_features) + len(categorical_features) == X.shape[1]

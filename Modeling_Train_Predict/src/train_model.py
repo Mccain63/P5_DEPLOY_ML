@@ -48,17 +48,27 @@ def train_and_save(target: str):
         if df.empty: raise ValueError("La table 'consobat_cleaned' est vide.")
 
         # 1. Créer les features
-        X, y, preprocessor = create_features(df, target=target)
+        X, y, preprocessor, numeric_features, categorical_features = create_features(
+            df, target=target
+        )
+        # 2. Sauvegarder colonnes + TYPES
+        os.makedirs(MODEL_DIR, exist_ok=True)
 
-        # Sauvegarder les colonnes de X
         feature_cols_path = os.path.join(MODEL_DIR, f"feature_cols_{target}.joblib")
         joblib.dump(X.columns.tolist(), feature_cols_path)
-        logger.info(f"✅ Liste des colonnes usage sauvegardée : {feature_cols_path}")
-        # --------------------------------------------------
+
+        col_types_path = os.path.join(MODEL_DIR, f"col_types_{target}.joblib")
+        joblib.dump({
+            "numeric_features": numeric_features,
+            "categorical_features": categorical_features,
+        }, col_types_path)
+        logger.info(f"✅ Colonnes + types sauvegardés : {col_types_path}")
+
+       # 3. Split / CV / Entraînement
 
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
-        # 3. Créer le pipeline complet (Preprocessing + Modèle)
+        # Créer le pipeline complet (Preprocessing + Modèle)
         model_pipeline = Pipeline(steps=[
             ('preprocessor', preprocessor),
             ('regressor', RandomForestRegressor(**BEST_RF_PARAMS))
@@ -85,6 +95,19 @@ def train_and_save(target: str):
         logger.info(f"⏳ Entraînement du modèle {target} en cours...")
         print("Entraînement du modèle en cours...")
         model_pipeline.fit(X_train, y_train)
+
+        # On récupère les noms des colonnes après le passage dans le ColumnTransformer
+        final_feature_names = model_pipeline.named_steps['preprocessor'].get_feature_names_out()
+
+        print("\n--- 🚀 VÉRIFICATION FINALE (COLONNES REÇUES PAR LE MODÈLE) ---")
+        print(f"Nombre total de features après transformation : {len(final_feature_names)}")
+        for i, name in enumerate(final_feature_names):
+            print(f"{i}: {name}")
+        print("------------------------------------------------------------\n")
+        # Sauvegarder cette liste dans un fichier texte pour l'audit
+        with open(os.path.join(MODEL_DIR, f"final_features_{target}.txt"), "w") as f:
+            for name in final_feature_names:
+                f.write(f"{name}\n")
 
         # 5. Évaluation
         y_pred_log = model_pipeline.predict(X_test)

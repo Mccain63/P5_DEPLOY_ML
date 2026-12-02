@@ -41,37 +41,55 @@ Récupère les dernières métriques d'entraînement et de test pour une cible s
 Télécharge un fichier CSV pour qu'il soit traité et chargé dans la base de données.
 
 - **Paramètres de requête** :
-  - `table_name` (string, requis) : Le nom de la table cible (ex: `donnees_batiment`).
-  - `file` (file, requis) : Le fichier CSV à télécharger.
+  - `table_name` (string, query) : ex. `donnees_batiment`
+- **Corps** : `multipart/form-data`
+  - `file` (file, requis) : le CSV à uploader
 
-- **Corps de la réponse** (`MessageResponse`) :
-  - `message` (string) : Message de succès.
-  - `target_table` (string, optionnel) : Le nom de la table en cours de traitement.
 
 ---
 
 ### 4. Prédire
 **`POST /predict`**
 
-Fournit une prédiction pour la cible spécifiée en se basant sur les modèles d'apprentissage automatique chargés.
+Fournit une prédiction **simultanée** pour les deux cibles
+(`site_energy_use_wn_kbtu` et `total_ghg_emissions`).
 
-- **Paramètres de requête** :
-  - `target` (string, requis) : La variable cible pour la prédiction.
-    - `site_energy_use_wn_kbtu`
-    - `total_ghg_emissions`
-  - `data` (JSON, requis) : Les données d'entrée pour la prédiction (BuildingPredictionInput).
+- **Corps de la requête** (`BuildingPredictionInput`, JSON) :
+  - `buildings` (list, requis) : Liste d'objets `BuildingFeatures`.
 
-- **Corps de la réponse** (`PredictionResponse`) :
-  - `target` (string) : Le nom de la variable cible.
-  - `prediction` (float) : La valeur prédite.
-  - `unit` (string) : L'unité de la prédiction (ex: "kBtu", "metric tons CO2e").
-  - `uncertainty_std` (float) : Écart-type de la prédiction (représentant l'incertitude).
-  - `confidence_interval_95` (object) : Un dictionnaire contenant l'intervalle de confiance à 95% :
-    - `min` (float) : Borne inférieure.
-    - `max` (float) : Borne supérieure.
+- **Corps de la réponse** (`DoublePredictionResponse`) :
+  - `predictions` (object) : Dictionnaire `{target: SinglePrediction}`.
+    - `target` (string) : Nom de la cible.
+    - `prediction` (float) : Valeur prédite.
+    - `unit` (string) : Unité (`"kBtu"` ou `"metric tons CO2e"`).
+    - `uncertainty_std` (float) : Écart-type (incertitude).
+    - `confidence_interval_95` (object) : `{ "min": float, "max": float }`
+
+- **Codes HTTP supplémentaires** :
+  - **`503 Service Unavailable`** : Aucun modèle n'est chargé sur le disque.
+
+### 5. Entraîner les modèles
+**`POST /train_all`**
+
+Orchestre le pipeline complet : nettoyage → entraînement des deux
+modèles → rechargement en mémoire.
+
+- **Corps de la réponse** (`MessageResponse`) :
+  - `message` (string)
+
+- **Note** : Bloquant (synchronous). Peut prendre plusieurs minutes.
+
+### 6. Récupérer les logs d'erreur
+**`GET /errors/`**
+
+- **Corps de la réponse** : `list[ErrorLogEntry]`
+  - `id`, `timestamp`, `task_name`, `error_message`, `traceback`, `target_table`
+
 
 ## Gestion des erreurs
-L'API utilise les codes de statut HTTP standards:
-- **`200 OK`** : La requête a réussi.
-- **`400 Bad Request`** : Paramètres invalides (ex: table non autorisée, fichier CSV mal formé).
-- **`500 Internal Server Error`** : Erreur lors du traitement (ex: erreur de prédiction, erreur de base de données).
+- **`200 OK`**
+- **`400 Bad Request`**
+- **`404 Not Found`** : Aucune métrique / cible inconnue.
+- **`500 Internal Server Error`**
+- **`503 Service Unavailable`** : Aucun modèle chargé (pas de `.joblib`).
+

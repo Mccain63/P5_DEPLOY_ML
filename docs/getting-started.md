@@ -37,12 +37,29 @@ python API_FastAPI/src/setup_database.py
 ```
 
 - Dans votre fichier `.env` :
-(Attention : tout doit être sur une seule ligne, sans sauts de ligne dans la valeur)
-Exemple dans `.env`: `DATABASE_URL={"PG_USER":"votre_utilisateur","PG_PASSWORD":"votre_mot_de_passe","DB_HOST":"votre_host","DB_PORT":"5432","DB_NAME":"votre_nom_de_bdd"}`
+```markdown
+**Deux formats acceptés** (détectés automatiquement) :**
 
+- URL directe :
+  `DATABASE_URL=postgresql://user:pass@localhost:5432/db`
+
+- JSON :
+  `DATABASE_URL={"PG_USER":"user","PG_PASSWORD":"pass","DB_HOST":"localhost","DB_PORT":"5432","DB_NAME":"db"}`
+```
 ### 4. Lancer l'API
 
 ```bash
 cd API_FastAPI/src
 uvicorn main:app --host 127.0.0.1 --port 8080 --reload
 ```
+### 5. Entraîner les modèles (obligatoire avant /predict)
+
+```bash
+# Option A : via l'API (après un upload CSV + nettoyage)
+curl -X POST http://127.0.0.1:8080/train_all
+
+# Option B : en script
+cd Modeling_Train_Predict/src
+python train_model.py
+
+Cela génère les fichiers models/consobat_model_*.joblib, models/feature_cols_*.joblib et models/col_types_*.joblib.

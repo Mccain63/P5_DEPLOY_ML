@@ -1,18 +1,44 @@
-import pytest
-from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
 import io
+import os
+import pytest
+import numpy as np
 import pandas as pd
+from unittest.mock import MagicMock, patch
+from fastapi.testclient import TestClient
 
-# Import de l'application
 from API_FastAPI.src.main import app, MODELS
 
 client = TestClient(app)
 
-# --- TESTS DES ROUTES ---
+# ------------------------------------------------------------------
+# Helper : construire un payload valide pour BuildingPredictionInput
+# ------------------------------------------------------------------
+def _valid_payload():
+    return {
+        "buildings": [
+            {
+                "ose_building_id": 1,
+                "data_year": 2023,
+                "building_type": "Office",
+                "primary_property_type": "Office",
+                "neighborhood": "Downtown",
+                "compliance_status": "Compliant",
+                "latitude": 47.6,
+                "longitude": -122.3,
+                "year_built": 1995,
+                "number_of_floors": 5,
+                "property_gfa_total": 15000.0,
+                "property_gfa_parking": 5000.0,
+                "property_gfa_buildings": 15000.0,
+            }
+        ]
+    }
 
+
+# ------------------------------------------------------------------
+# 1. Health check
+# ------------------------------------------------------------------
 def test_read_root():
-    """Teste le endpoint racine (status de l'API)."""
     response = client.get("/")
     assert response.status_code == 200
     data = response.json()
@@ -20,153 +46,209 @@ def test_read_root():
     assert isinstance(data["models_loaded"], dict)
 
 
+# ------------------------------------------------------------------
+# 2. Prédiction sans modèle  →  503
+# ------------------------------------------------------------------
 def test_predict_no_model_error():
-    """Teste la réponse 503 si on essaie de prédire sans modèle chargé."""
-    # On force le dictionnaire MODELS à être vide pour le test
-    with patch("API_FastAPI.src.main.MODELS", {"site_energy_use_wn_kbtu": None}):
-        payload = {"property_gfa_total": 1000.0}
-        response = client.post(
-            "/predict?target=site_energy_use_wn_kbtu",
-            json=payload
-        )
-        assert response.status_code == 503
-        assert "n'est pas disponible" in response.json()["detail"]
+    with patch("API_FastAPI.src.main.MODELS", {
+        "site_energy_use_wn_kbtu": None,
+        "total_ghg_emissions": None,
+    }):
+        response = client.post("/predict", json=_valid_payload())
+
+    assert response.status_code == 503
+    assert "Aucun modèle" in response.json()["detail"]
 
 
+# ------------------------------------------------------------------
+# 3. Prédiction réussie  →  200  (DoublePredictionResponse)
+# ------------------------------------------------------------------
 @patch("API_FastAPI.src.main.create_features")
-def test_predict_success(mock_create_features):
-    """Teste une prédiction réussie avec un modèle simulé."""
-
-    # 1. Création d'un faux modèle qui simule la méthode .predict()
-    mock_model = MagicMock()
-    mock_model.predict.return_value = [5500.5]
-
-    # 2. Simulation du comportement de create_features
-    # On simule le retour de X, y, preprocessor
-    mock_create_features.return_value = (MagicMock(), None, MagicMock())
-
-    # 3. Injection du faux modèle dans l'API via le patch de MODELS
-    with patch("API_FastAPI.src.main.MODELS", {"site_energy_use_wn_kbtu": mock_model}):
-        payload = {
-            "property_gfa_total": 1500.0,
-            "year_built": 1995,
-            "number_of_floors": 3,
-            "latitude": 40.7,
-            "longitude": -74.0,
-            "building_type": "Office"
-        }
-
-        response = client.post(
-            "/predict?target=site_energy_use_wn_kbtu",
-            json=payload
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["target"] == "site_energy_use_wn_kbtu"
-        assert data["prediction"] == 5500.5
-
-
-def test_upload_csv_invalid_table():
-    """Teste la protection contre l'upload vers une table non autorisée."""
-    # Simulation d'un fichier CSV
-    file_content = b"col1,col2\nval1,val2"
-    file = io.BytesIO(file_content)
-
-    # On tente d'uploader vers une table qui n'est pas dans ALLOWED_TABLES
-    response = client.post(
-        "/upload-csv/?table_name=ma_table_pirate",
-        files={"file": ("test.csv", file, "text/csv")}
+def test_predict_success(mock_cf):
+    # --- create_features retourne 5 valeurs ---
+    fake_X = pd.DataFrame({
+        "property_gfa_total": [1.0],
+        "compliance_status_mapped": ["compliant"],
+    })
+    mock_cf.return_value = (
+        fake_X,
+        None,
+        MagicMock(),
+        ["property_gfa_total"],
+        ["compliance_status_mapped"],
     )
 
+    # --- joblib.load : feature_cols puis col_types ---
+    def _fake_joblib_load(path):
+        if "feature_cols" in path:
+            return ["property_gfa_total", "compliance_status_mapped"]
+        if "col_types" in path:
+            return {
+                "numeric_features": ["property_gfa_total"],
+                "categorical_features": ["compliance_status_mapped"],
+            }
+        return []
+
+    # --- modèle fake avec named_steps ---
+    fake_tree = MagicMock()
+    fake_tree.predict.return_value = np.array([5500.5])
+
+    fake_regressor = MagicMock()
+    fake_regressor.estimators_ = [fake_tree]
+
+    fake_preprocessor = MagicMock()
+    fake_preprocessor.transform.return_value = np.array([[0.0]])
+
+    fake_model = MagicMock()
+    fake_model.predict.return_value = [5500.5]
+    fake_model.named_steps = {
+        "regressor": fake_regressor,
+        "preprocessor": fake_preprocessor,
+    }
+
+    with patch("API_FastAPI.src.main.MODELS", {
+        "site_energy_use_wn_kbtu": fake_model,
+        "total_ghg_emissions": None,
+    }), patch("os.path.exists", return_value=True), \
+       patch("API_FastAPI.src.main.joblib.load", side_effect=_fake_joblib_load):
+
+        response = client.post("/predict", json=_valid_payload())
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Structure DoublePredictionResponse
+    assert "predictions" in data
+    pred = data["predictions"]["site_energy_use_wn_kbtu"]
+    assert pred["target"] == "site_energy_use_wn_kbtu"
+    assert pred["prediction"] == 5500.5
+    assert pred["unit"] == "kBtu"
+    assert "uncertainty_std" in pred
+    assert "confidence_interval_95" in pred
+
+
+# ------------------------------------------------------------------
+# 4. Prédiction avec erreur dans create_features  →  503
+# ------------------------------------------------------------------
+@patch("API_FastAPI.src.main.create_features")
+def test_predict_error(mock_cf):
+    mock_cf.side_effect = Exception("Erreur feature engineering")
+
+    with patch("API_FastAPI.src.main.MODELS", {
+        "site_energy_use_wn_kbtu": MagicMock(),
+        "total_ghg_emissions": MagicMock(),
+    }), patch("os.path.exists", return_value=False):
+
+        response = client.post("/predict", json=_valid_payload())
+
+    # Le except fait continue → results vide → 503 (pas 500)
+    assert response.status_code == 503
+    assert "Aucun modèle" in response.json()["detail"]
+
+
+# ------------------------------------------------------------------
+# 5. Upload CSV : table interdite  →  400
+# ------------------------------------------------------------------
+def test_upload_csv_invalid_table():
+    file = io.BytesIO(b"col1,col2\nval1,val2")
+    response = client.post(
+        "/upload-csv/?table_name=ma_table_pirate",
+        files={"file": ("test.csv", file, "text/csv")},
+    )
     assert response.status_code == 400
     assert "Table non autorisée" in response.json()["detail"]
 
 
+# ------------------------------------------------------------------
+# 6. Upload CSV : table autorisée  →  200  (background)
+# ------------------------------------------------------------------
 def test_upload_csv_success_endpoint():
-    """Teste que l'endpoint d'upload renvoie bien un message de succès."""
-    file_content = b"OSEBuildingID,DataYear,BuildingType\n1,2020,Office"
-    file = io.BytesIO(file_content)
-
-    # On utilise une table autorisée
+    file = io.BytesIO(b"OSEBuildingID,DataYear,BuildingType\n1,2020,Office")
     response = client.post(
         "/upload-csv/?table_name=donnees_batiment",
-        files={"file": ("test.csv", file, "text/csv")}
+        files={"file": ("test.csv", file, "text/csv")},
     )
-
-    # On attend 200 car l'upload est envoyé en background (BackgroundTasks)
     assert response.status_code == 200
-    assert "Traitement lancé en arrière-plan" in response.json()["message"]
+    assert "arriere-plan" in response.json()["message"].lower() or \
+           "arrière" in response.json()["message"].lower()
 
-# --- NOUVEAUX TESTS POUR COUVERTURE ---
 
+# ------------------------------------------------------------------
+# 7. Métriques : succès
+# ------------------------------------------------------------------
 @patch("pandas.read_sql")
 def test_get_metrics_success(mock_read_sql):
-    """Teste la récupération réussie des métriques."""
-    # Simulation des données retournées par SQL
     mock_df = pd.DataFrame([{
-        'r2_train': 0.9, 'r2_train_std': 0.01,
-        'rmse_train': 10.0, 'rmse_train_std': 0.5,
-        'mae_train': 8.0, 'mae_train_std': 0.4,
-        'r2_test': 0.85, 'rmse_test': 12.0, 'mae_test': 9.0
+        "r2_train": 0.9, "r2_train_std": 0.01,
+        "rmse_train": 10.0, "rmse_train_std": 0.5,
+        "mae_train": 8.0, "mae_train_std": 0.4,
+        "r2_test": 0.85, "rmse_test": 12.0, "mae_test": 9.0,
     }])
     mock_read_sql.return_value = mock_df
-    
+
     response = client.get("/metrics/site_energy_use_wn_kbtu")
     assert response.status_code == 200
     data = response.json()
     assert data["target"] == "site_energy_use_wn_kbtu"
     assert data["train_metrics"]["r2"] == 0.9
 
+
+# ------------------------------------------------------------------
+# 8. Métriques : non trouvée  →  404
+# ------------------------------------------------------------------
 @patch("pandas.read_sql")
 def test_get_metrics_not_found(mock_read_sql):
-    """Teste le cas où aucune métrique n'est trouvée (404)."""
-    mock_read_sql.return_value = pd.DataFrame() # DataFrame vide
-    
+    mock_read_sql.return_value = pd.DataFrame()
+
     response = client.get("/metrics/site_energy_use_wn_kbtu")
     assert response.status_code == 404
-    assert "Aucune métrique trouvée" in response.json()["detail"]
+    assert "Aucune métrique" in response.json()["detail"]
 
+
+# ------------------------------------------------------------------
+# 9. Métriques : erreur SQL  →  500
+# ------------------------------------------------------------------
 @patch("pandas.read_sql")
 def test_get_metrics_error(mock_read_sql):
-    """Teste le cas d'erreur SQL (500)."""
     mock_read_sql.side_effect = Exception("Erreur SQL")
-    
+
     response = client.get("/metrics/site_energy_use_wn_kbtu")
     assert response.status_code == 500
     assert "Erreur SQL" in response.json()["detail"]
 
-@patch("API_FastAPI.src.main.create_features")
-def test_predict_error(mock_create_features):
-    """Teste la gestion d'erreur lors de la prédiction (500)."""
-    mock_create_features.side_effect = Exception("Erreur feature engineering")
-    
-    with patch("API_FastAPI.src.main.MODELS", {"site_energy_use_wn_kbtu": MagicMock()}):
-        payload = {"property_gfa_total": 1000.0}
-        response = client.post("/predict?target=site_energy_use_wn_kbtu", json=payload)
-        assert response.status_code == 500
-        assert "Erreur feature engineering" in response.json()["detail"]
 
-@patch("shutil.copyfileobj")
-def test_upload_csv_error(mock_copyfileobj):
-    """Teste la gestion d'erreur lors de l'upload (500)."""
-    mock_copyfileobj.side_effect = Exception("Erreur copie fichier")
-    
-    file_content = b"col1,col2\nval1,val2"
-    file = io.BytesIO(file_content)
-    
+# ------------------------------------------------------------------
+# 10. Upload CSV : erreur copie fichier  →  500
+# ------------------------------------------------------------------
+@patch("shutil.copyfileobj", side_effect=Exception("Erreur copie fichier"))
+def test_upload_csv_error(_mock):
+    file = io.BytesIO(b"col1,col2\nval1,val2")
     response = client.post(
         "/upload-csv/?table_name=donnees_batiment",
-        files={"file": ("test.csv", file, "text/csv")}
+        files={"file": ("test.csv", file, "text/csv")},
     )
     assert response.status_code == 500
-    assert "Erreur copie fichier" in response.json()["detail"]
+    assert "Erreur copie" in response.json()["detail"]
 
-@patch("API_FastAPI.src.main.train_and_save")
-def test_train_all_error(mock_train_and_save):
-    """Teste la gestion d'erreur lors de l'entraînement (500)."""
-    mock_train_and_save.side_effect = Exception("Erreur entraînement")
-    
+
+# ------------------------------------------------------------------
+# 11. Entraînement : erreur  →  500
+# ------------------------------------------------------------------
+@patch("API_FastAPI.src.main.train_and_save", side_effect=Exception("Erreur entraînement"))
+def test_train_all_error(_mock):
     response = client.post("/train_all")
     assert response.status_code == 500
     assert "Erreur entraînement" in response.json()["detail"]
+
+
+# ------------------------------------------------------------------
+# 12. Entraînement : succès  →  200  (2 appels)
+# ------------------------------------------------------------------
+@patch("API_FastAPI.src.main.load_models_if_exists")
+@patch("API_FastAPI.src.main.train_and_save", return_value={})
+def test_train_all_success(_mock_train, _mock_load):
+    response = client.post("/train_all")
+    assert response.status_code == 200
+    assert "entraînés" in response.json()["message"].lower()
+    # Les deux cibles doivent être entraînées
+    assert _mock_train.call_count == 2
