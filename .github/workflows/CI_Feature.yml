@@ -33,9 +33,8 @@ jobs:
     #  C'est CETTE variable que get_db_engine() lit via os.getenv
     # ──────────────────────────────────────────────────────────────────
     env:
-      # Format exact attendu par database.py :
-      #   postgresql://user:password@host:port/dbname
       DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/P5_DEPLOY_ML"
+      PGPASSWORD: "postgres"
 
     steps:
       - name: Checkout code
