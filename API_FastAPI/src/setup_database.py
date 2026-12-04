@@ -1,15 +1,16 @@
+import logging
 import os
 import sys
-import logging
 from typing import Any
+
 from sqlalchemy import create_engine, text
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
 if PROJECT_ROOT not in sys.path:
     sys.path.append(PROJECT_ROOT)
 
-from Load_CSV_to_SQL.src.database import engine
 from API_FastAPI.src.schemas import BuildingSchema
+from Load_CSV_to_SQL.src.database import engine
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)

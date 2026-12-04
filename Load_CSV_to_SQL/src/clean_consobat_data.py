@@ -1,9 +1,8 @@
 import json
-import pandas as pd
-
-from sqlalchemy import text,inspect
 from datetime import datetime
 
+import pandas as pd
+from sqlalchemy import inspect, text
 
 # =============================================================================
 # 1. CONFIGURATION DE LA CONNEXION (POSTGRESQL)
@@ -178,7 +177,7 @@ def clean_data(df, engine):
         print(f"❌ Erreur lors du nettoyage : {e}")
         raise e
 
-    print(f"✅ Nettoyage terminé.")
+    print("✅ Nettoyage terminé.")
     return df_cleaned
 
 def load_data(df, target_table, engine):

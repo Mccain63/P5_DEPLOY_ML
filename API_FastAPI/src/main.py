@@ -1,23 +1,28 @@
-import os
-from pickle import NONE
-
-import sys
+import json
 import logging
-import traceback
+import os
 import shutil
+import sys
 import tempfile
+import traceback
+from contextlib import asynccontextmanager
+from typing import Annotated, Any, Literal
+
 import joblib
 import numpy as np
 import pandas as pd
-import json
-from typing import Dict, Any, Literal, Annotated
-from contextlib import asynccontextmanager
-
-from sqlalchemy import text
-from fastapi import FastAPI, HTTPException, BackgroundTasks, UploadFile, File, status, APIRouter
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    FastAPI,
+    File,
+    HTTPException,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel
-
-from setup_database import setup_everything
+from .setup_database import setup_everything
+from sqlalchemy import text
 
 # Ajout de la racine du projet au sys.path
 # Cela permet à Python de trouver le dossier "Load_CSV_to_SQL"
@@ -28,16 +33,16 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")
 from Load_CSV_to_SQL.src.Charge_csv_to_sql import process_csv_with_schema
 from Load_CSV_to_SQL.src.clean_consobat_data import run_pipeline
 from Load_CSV_to_SQL.src.database import get_db_engine
-engine = get_db_engine()
 
-from Modeling_Train_Predict.src.feature_engineering import create_features
-from Modeling_Train_Predict.src.train_model import train_and_save
+engine = get_db_engine()
 
 # Imports de la logique métier et des schémas
 from API_FastAPI.src.schemas import BuildingSchema
+from Modeling_Train_Predict.src.feature_engineering import create_features
 
 # Import schemas minimal données bâtiment pour prédiction
 from Modeling_Train_Predict.src.schemas_predict import BuildingPredictionInput
+from Modeling_Train_Predict.src.train_model import train_and_save
 
 # Configuration du logging
 logging.basicConfig(level=logging.INFO)
@@ -81,12 +86,12 @@ class SinglePrediction(BaseModel):
     confidence_interval_95: dict
 
 class DoublePredictionResponse(BaseModel):
-    predictions: Dict[str, SinglePrediction]
+    predictions: dict[str, SinglePrediction]
 
 class MetricsResponse(BaseModel):
     target: str
-    train_metrics: Dict[str, float]
-    test_metrics: Dict[str, float]
+    train_metrics: dict[str, float]
+    test_metrics: dict[str, float]
 
 class MessageResponse(BaseModel):
     message: str
@@ -94,7 +99,7 @@ class MessageResponse(BaseModel):
 
 class StatusResponse(BaseModel):
     status: str
-    models_loaded: Dict[str, bool]
+    models_loaded: dict[str, bool]
 
 class ErrorDetail(BaseModel):
     detail: str
@@ -128,7 +133,7 @@ MODELS = {
 
 def load_models_if_exists():
     """Charge les modèles en mémoire s'ils sont présents sur le disque."""
-    for target in MODELS.keys():
+    for target in MODELS:
         path = os.path.join(MODEL_DIR, f"consobat_model_{target}.joblib")
         if os.path.exists(path):
             MODELS[target] = joblib.load(path)
@@ -147,7 +152,7 @@ CLEANED_TABLE = "consobat_cleaned"
 # CsvFile type pour l'upload
 CsvFile = Annotated[UploadFile, File(...)]
 
-def log_prediction_to_db(target: str, input_data: Dict[str, Any], prediction: float, std_dev: float):
+def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: float, std_dev: float):
     """
     Enregistre la prédiction dans la table prediction_logs en utilisant
     la fonction CAST pour éviter les erreurs de syntaxe avec les paramètres.
@@ -196,7 +201,7 @@ async def get_error_logs():
             result = conn.execute(text("SELECT id, timestamp, task_name, error_message, traceback, target_table FROM error_logs ORDER BY timestamp DESC"))
             return [dict(row._mapping) for row in result]
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération des logs : {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération des logs : {e!s}")
 
 @app.get("/metrics/{target}", response_model=MetricsResponse)
 async def get_metrics(target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]):
@@ -248,7 +253,7 @@ async def train_all_models():
         return {"message": "Pipeline d'entraînement terminé. Les deux modèles ont été entraînés et chargés."}
 
     except Exception as e:
-        logger.exception(f"Erreur lors de l'entraînement : {str(e)}")
+        logger.exception(f"Erreur lors de l'entraînement : {e!s}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/predict", response_model=DoublePredictionResponse)
@@ -418,7 +423,7 @@ async def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: C
         return {"message": "Traitement lancé en arrière-plan.", "target_table": table_name}
 
     except Exception as e:
-        logger.exception(f"Erreur lors de l'upload : {str(e)}")
+        logger.exception(f"Erreur lors de l'upload : {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e)

@@ -1,8 +1,9 @@
 import os
 import sys
 import unittest
+from unittest.mock import MagicMock, patch
+
 import pandas as pd
-from unittest.mock import patch, MagicMock
 
 # --- Chemins ---
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

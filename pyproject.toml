@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "p5_deploy_ml"
-version = "0.0.1"
+version = "0.1.0"
 description = "Projet de déploiement ML sur base du P3"
 authors = [
   { name = "Jerome Laloy" },
@@ -31,6 +31,7 @@ dependencies = [
     "notebook>=7.6.5",
     "pip>=26.3",
     "pytest>=9.2.0",
+    "pytest-cov>=6.0.0",
     "ruff>=0.17.6",
     "python-multipart>=0.0.34",
 ]

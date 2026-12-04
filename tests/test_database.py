@@ -1,7 +1,7 @@
-import sys
 import os
-import pytest
-from unittest.mock import patch, MagicMock
+import sys
+from unittest.mock import MagicMock, patch
+
 from sqlalchemy.engine import Engine
 
 # 1. AJOUT DU CHEMIN

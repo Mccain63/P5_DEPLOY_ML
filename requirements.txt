@@ -51,6 +51,8 @@ comm==0.2.3
     # via ipykernel
 contourpy==1.4.0
     # via matplotlib
+coverage==7.18.0
+    # via pytest-cov
 cycler==0.12.1
     # via matplotlib
 debugpy==1.8.22
@@ -247,7 +249,9 @@ platformdirs==4.14.8
     #   jupyter-core
     #   mkdocs-get-deps
 pluggy==1.7.0
-    # via pytest
+    # via
+    #   pytest
+    #   pytest-cov
 prometheus-client==0.26.0
     # via jupyter-server
 prompt-toolkit==3.0.53
@@ -281,6 +285,10 @@ pygments==2.21.0
 pyparsing==3.3.3
     # via matplotlib
 pytest==9.2.0
+    # via
+    #   p5-deploy-ml (pyproject.toml)
+    #   pytest-cov
+pytest-cov==7.1.0
     # via p5-deploy-ml (pyproject.toml)
 python-dateutil==4.0.0
     # via

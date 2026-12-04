@@ -1,16 +1,15 @@
-﻿import os
+﻿import logging
+import os
+from typing import Any
+
 import pandas as pd
-import logging
-import tempfile
-import json
-from typing import Any, List, Dict
-from sqlalchemy import create_engine, text
-from dotenv import load_dotenv
+from sqlalchemy import text
 
 # ==============================================================================
 # 1. CONFIGURATION DE LA CONNEXION (POSTGRESQL)
 # ==============================================================================
 from Load_CSV_to_SQL.src.database import get_db_engine
+
 engine = get_db_engine()
 
 # Configuration du logging
@@ -28,7 +27,7 @@ def sanitize_value(val: Any) -> Any:
             return None
     return val
 
-def validate_and_collect(records: List[Dict[str, Any]], schema_model: Any) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+def validate_and_collect(records: list[dict[str, Any]], schema_model: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     from pydantic import ValidationError
     valid, errors = [], []
 

@@ -1,22 +1,27 @@
-import sys
 import os
+import sys
 
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-import pytest
-import pandas as pd
 import tempfile
+from unittest.mock import patch
+
+import pytest
 from pydantic import BaseModel, Field
-from typing import Optional, Any, List, Dict
-from unittest.mock import MagicMock, patch
-from Load_CSV_to_SQL.src.Charge_csv_to_sql import sanitize_value, validate_and_collect, process_csv_with_schema
+
+from Load_CSV_to_SQL.src.Charge_csv_to_sql import (
+    process_csv_with_schema,
+    sanitize_value,
+    validate_and_collect,
+)
+
 
 class MyTestSchema(BaseModel):
     id: int
     name: str
-    valeur_test: Optional[float] = Field(default=None, alias="Value")
+    valeur_test: float | None = Field(default=None, alias="Value")
 
 def test_sanitize_value():
     assert sanitize_value("  hello  ") == "hello"

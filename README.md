@@ -27,24 +27,41 @@ Pour une documentation complète sur l'installation, la configuration et l'utili
 [Consulter la documentation complète](./docs/index.md)
 
 ## 🚀 Quick Start
+
 ```bash
-# Cloner le projet
+# 1. Cloner le projet
 git clone <url_du_depot>
 cd P5_DEPLOY_ML
 
-# Installation rapide avec uv
-uv sync
+# 2. Installation des dépendances
+make install
 
-# Lancer l'API
-cd API_FastAPI/src
-uvicorn main:app --host 127.0.0.1 --port 8080 --reload
+# 3. Initialisation de la base de données
+make db_init
+
+# 4. Lancer l'API
+make run
 ```
 
 ## 🧪 Tests
+Pour exécuter les tests:
 ```bash
 make test
 ```
-Pour générer le rapport de couverture de code :
+Pour générer le rapport de couverture de code:
 ```bash
 make coverage
 ```
+
+## 🔧 Cibles Makefile
+
+| Commande | Rôle |
+|---|---|
+| `make install` | venv + dépendances |
+| `make db_init` | Créer les tables PostgreSQL |
+| `make run` | Lancer l'API (port 8080) |
+| `make train` | Entraîner les 2 modèles |
+| `make test` | pytest rapide |
+| `make coverage` | Couverture HTML + terminal |
+| `make ci_local` | Réplique du CI en local (lint + test + coverage) |
+| `make help` | Liste toutes les cibles |

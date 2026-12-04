@@ -1,10 +1,10 @@
-import os
-import sys
-import joblib
-import pandas as pd
-import numpy as np
 import logging
+import sys
 from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
 from sklearn.metrics import r2_score  # Importé en haut pour la performance
 
 # Importations de votre projet

@@ -1,12 +1,11 @@
 import io
-import os
-import pytest
+from unittest.mock import MagicMock, patch
+
 import numpy as np
 import pandas as pd
-from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
-from API_FastAPI.src.main import app, MODELS
+from API_FastAPI.src.main import app
 
 client = TestClient(app)
 
