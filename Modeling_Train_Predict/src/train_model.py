@@ -1,13 +1,14 @@
+import logging
+import os
+
 import joblib
 import numpy as np
 import pandas as pd
-import logging
-import os
-from sqlalchemy import create_engine
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split,cross_validate, KFold
-from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import KFold, cross_validate, train_test_split
 from sklearn.pipeline import Pipeline
+
 from Modeling_Train_Predict.src.feature_engineering import create_features
 
 # Configuration du logging (identique à main.py pour la cohérence)
@@ -23,6 +24,7 @@ MODEL_DIR = os.path.join(PROJECT_ROOT, "models")
 
 # Config DB
 from Load_CSV_to_SQL.src.database import get_db_engine
+
 engine = get_db_engine()
 
 # HYPERPARAMÈTRES GridSearchCV
@@ -144,7 +146,7 @@ def train_and_save(target: str):
         return final_metrics
 
     except Exception as e:
-        logger.error(f"❌ Erreur lors de l'entraînement de {target} : {str(e)}")
+        logger.error(f"❌ Erreur lors de l'entraînement de {target} : {e!s}")
         raise e
 
 if __name__ == "__main__":

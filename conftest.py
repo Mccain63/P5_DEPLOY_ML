@@ -20,8 +20,9 @@ if _ROOT not in sys.path:
 
 # fixture session-scopé dans conftest.py qui crée et peuple consobat_cleaned avant les tests d'entraînement
 
-import pytest
 import pandas as pd
+import pytest
+
 
 @pytest.fixture(scope="session", autouse=True)
 def ensure_cleaned_table():
@@ -34,7 +35,7 @@ def ensure_cleaned_table():
     engine = get_db_engine()
 
     # Vérifier si la table existe
-    from sqlalchemy import inspect, text
+    from sqlalchemy import inspect
     inspector = inspect(engine)
     if "consobat_cleaned" not in inspector.get_table_names():
         # Créer la table avec un jeu de données minimal

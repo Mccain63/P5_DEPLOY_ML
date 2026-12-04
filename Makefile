@@ -1,89 +1,132 @@
 #################################################################################
-# GLOBALS                                                                       #
+# GLOBALS
 #################################################################################
 
-PROJECT_NAME = P5_DEPLOY_ML
-PYTHON_VERSION = 3.13
-PYTHON_INTERPRETER = python
+PROJECT_NAME     := P5_DEPLOY_ML
+PYTHON_VERSION   := 3.13
+PYTHON           := python
 
 #################################################################################
-# COMMANDS                                                                      #
+# ENVIRONNEMENT
 #################################################################################
 
+## Créer le venv et installer toutes les dépendances
+.PHONY: install
+install:
+	$(PYTHON) -m venv .venv
+	$(PYTHON) -m pip install --upgrade pip
+	$(PYTHON) -m pip install -r requirements.txt
 
-## Install Python dependencies
-.PHONY: requirements
-requirements:
+## (ou avec uv)
+.PHONY: install-uv
+install-uv:
+	uv venv --python $(PYTHON_VERSION)
 	uv pip install -r requirements.txt
-	
 
-
-
-## Delete all compiled Python files
+## Supprimer les artefacts compilés
 .PHONY: clean
 clean:
 	find . -type f -name "*.py[co]" -delete
 	find . -type d -name "__pycache__" -delete
+	rm -rf htmlcov .coverage .pytest_cache
 
+#################################################################################
+# BASE DE DONNÉES
+#################################################################################
 
-## Lint using ruff (use `make format` to do formatting)
+## Initialiser les tables PostgreSQL (setup_database.py)
+.PHONY: db_init
+db_init:
+	$(PYTHON) API_FastAPI/src/setup_database.py
+
+#################################################################################
+# LINT / FORMAT
+#################################################################################
+
+## Lint (ruff)
 .PHONY: lint
 lint:
 	ruff format --check
 	ruff check
 
-## Format source code with ruff
+## Auto-corriger + formatter
 .PHONY: format
 format:
 	ruff check --fix
 	ruff format
 
+#################################################################################
+# TESTS / COUVERTURE
+#################################################################################
 
-
-## Run tests
+## Tests rapides (sans couverture)
 .PHONY: test
-
-## Run tests (standard)
 test:
-	$(PYTHON_INTERPRETER) -m pytest tests/
+	$(PYTHON) -m pytest tests/ -v --tb=short
 
-## Run tests with full coverage report (HTML)
+## Couverture (cohérent avec le CI)
+.PHONY: coverage
 coverage:
-	$(PYTHON_INTERPRETER) -m pytest --cov=. --cov-report=html
+	$(PYTHON) -m pytest tests/ \
+		--cov=Load_CSV_to_SQL \
+		--cov=Modeling_Train_Predict \
+		--cov=API_FastAPI \
+		--cov-report=xml \
+		--cov-report=term-missing \
+		--cov-fail-under=60
 
-
-
-## Set up Python interpreter environment
-.PHONY: create_environment
-create_environment:
-	uv venv --python $(PYTHON_VERSION)
-	@echo ">>> New uv virtual environment created. Activate with:"
-	@echo ">>> Windows: .\\\\.venv\\\\Scripts\\\\activate"
-	@echo ">>> Unix/macOS: source ./.venv/bin/activate"
-	
-
-
+## Réplique locale du CI (lint + tests + couverture)
+.PHONY: ci_local
+ci_local: lint test coverage
 
 #################################################################################
-# PROJECT RULES                                                                 #
+# APPLICATION
 #################################################################################
 
+## Lancer l'API (dev, reload)
+.PHONY: run
+run:
+	$(PYTHON) -m uvicorn API_FastAPI.src.main:app \
+		--host 127.0.0.1 --port 8080 --reload
 
+## Entraîner les deux modèles
+.PHONY: train
+train:
+	$(PYTHON) Modeling_Train_Predict/src/train_model.py
+
+## Valider R² > 0.40
+.PHONY: validate
+validate:
+	$(PYTHON) Modeling_Train_Predict/src/validate_model.py
 
 #################################################################################
-# Self Documenting Commands                                                     #
+# DOCKER (à créer : Dockerfile + docker-compose.yml)
+#################################################################################
+
+.PHONY: docker_build
+docker_build:
+	docker compose build
+
+.PHONY: docker_up
+docker_up:
+	docker compose up -d
+
+#################################################################################
+# HELP AUTO-DOCUMENTÉ
 #################################################################################
 
 .DEFAULT_GOAL := help
 
 define PRINT_HELP_PYSCRIPT
-import re, sys; \
-lines = '\n'.join([line for line in sys.stdin]); \
-matches = re.findall(r'\n## (.*)\n[\s\S]+?\n([a-zA-Z_-]+):', lines); \
-print('Available rules:\n'); \
-print('\n'.join(['{:25}{}'.format(*reversed(match)) for match in matches]))
+import re, sys
+lines = sys.stdin.read()
+matches = re.findall(r'^##\s+(.*?)\n([\w-]+):', lines, re.MULTILINE)
+print("Available rules:\n")
+for desc, target in matches:
+    print("  {:20s} {}".format(target, desc))
 endef
 export PRINT_HELP_PYSCRIPT
 
+.PHONY: help
 help:
-	@$(PYTHON_INTERPRETER) -c "${PRINT_HELP_PYSCRIPT}" < $(MAKEFILE_LIST)
+	@$(PYTHON) -c "$(PRINT_HELP_PYSCRIPT)" < $(MAKEFILE_LIST)

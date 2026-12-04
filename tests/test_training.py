@@ -1,14 +1,12 @@
 import os
-import sys
-import unittest
-import tempfile
 import shutil
+import sys
+import tempfile
+import unittest
 from unittest.mock import patch
-from pathlib import Path
 
-import numpy as np          # ← AJOUT
+import numpy as np  # ← AJOUT
 import pandas as pd
-import joblib
 
 # --- Chemins ---
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

@@ -1,13 +1,14 @@
-import pytest
-import pandas as pd
-import numpy as np
 import os
 import sys
+
+import pandas as pd
+import pytest
 
 # On s'assure que le dossier src est dans le path pour les tests
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../Modeling_Train_Predict/src')))
 
 from Modeling_Train_Predict.src.feature_engineering import create_features
+
 
 @pytest.fixture
 def sample_df():
@@ -98,7 +99,7 @@ def test_feature_alignment(sample_df):
 
 
 def test_create_features_with_real_data():
-    file_path = './references/test_consobat.csv'
+    file_path = './data/processed/test_consobat.csv'
     if not os.path.exists(file_path):
         pytest.skip("Fichier test_consobat.csv non trouvé.")
 

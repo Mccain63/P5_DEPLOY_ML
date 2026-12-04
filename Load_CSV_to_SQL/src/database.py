@@ -1,8 +1,9 @@
-import os
 import json
-from sqlalchemy import create_engine
-from dotenv import load_dotenv
+import os
 from urllib.parse import quote_plus
+
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
 
 # Charger les variables du fichier .env
 load_dotenv()
@@ -12,7 +13,7 @@ def get_db_engine():
     db_value = os.getenv("DATABASE_URL")
 
     if not db_value:
-        raise EnvironmentError(
+        raise OSError(
             "❌ La variable d'environnement 'DATABASE_URL' est manquante. "
             "Assurez-vous que le secret est bien configuré dans Codespaces ou dans votre .env."
         )
