@@ -22,7 +22,7 @@ def create_features(df, target=None, impact_codes=None, usage_columns_to_align=N
     # --- 2. Conversion Numérique Préventive pour les Features ---
     numeric_keywords = ['gfa', '_kbtu', '_kwh', '_therms', 'total_ghg', 'year_built',
                         'number_of_floors', 'number_of_buildings', 'property_gfa_total',
-                        'property_gfa_parking', 'property_gfa_buildings', 'latitude', 'longitude']
+                        'property_gfa_parking', 'property_gfa_buildings']
 
     for col in df.columns:
         if any(keyword in col for keyword in numeric_keywords):

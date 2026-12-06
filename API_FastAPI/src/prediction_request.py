@@ -1,15 +1,46 @@
+import os
 import requests
+from dotenv import load_dotenv
 
-url = "http://127.0.0.1:8080/predict"
+# Charger les variables d'environnement
+load_dotenv()
 
-# Le payload respecte strictement le schéma BuildingPredictionInput
+URL_API = os.getenv("API_URL", "http://127.0.0.1:8080")
+URL_TOKEN = f"{URL_API}/token"
+URL_PREDICT = f"{URL_API}/predict"
+
+# Identifiants récupérés de l'environnement
+ADMIN_USER = os.getenv("SEED_ADMIN_USERNAME", "admin")
+ADMIN_PASS = os.getenv("SEED_ADMIN_PASSWORD")
+
+if not ADMIN_PASS:
+    print("❌ Erreur : La variable d'environnement SEED_ADMIN_PASSWORD n'est pas définie.")
+    exit(1)
+
+auth_payload = {
+    "username": ADMIN_USER,
+    "password": ADMIN_PASS
+}
+
+try:
+    print("🔑 Authentification en cours...")
+    auth_response = requests.post(url_token, data=auth_payload)
+    auth_response.raise_for_status()
+    token = auth_response.json()["access_token"]
+    print("✅ Token obtenu avec succès.")
+except Exception as e:
+    print(f"❌ Échec de l'authentification : {e}")
+    exit()
+except Exception as e:
+    print(f"❌ Erreur inattendue lors de l'authentification : {e}")
+    exit(1)
+
+# payload de requete qui respecte strictement le schéma BuildingPredictionInput
 building_data = {
     "ose_building_id": 12345,
     "year_built": 1995,
     "neighborhood": "Downtown",
     "data_year": 2023,
-    "latitude": 0,
-    "longitude": 0,
     "list_of_all_property_use_types":"office,retail,parking",
     "building_type": "Office",
     "primary_property_type": "Office",
@@ -29,17 +60,23 @@ building_data = {
     "steam_use_kbtu": 0,
     "compliance_status": "compliant"
 }
-# 2. On respecte le schéma BuildingPredictionInput : une liste de bâtiments sous la clé "buildings"
+# Création d'une liste de bâtiments sous la clé "buildings"
 payload = {
     "buildings": [building_data]
 }
+# Ajout du header Authorization
+headers = {
+    "Authorization": f"Bearer {token}"
+}
 
 try:
-    print(f"🚀 Envoi de la requête à {url}...")
-    response = requests.post(url, json=payload)
+    print(f"🚀 Envoi de la requête protégée à {URL_PREDICT}...")
+    response = requests.post(URL_PREDICT, json=payload, headers=headers)
 
+    if response.status_code == 401:
+        print("❌ Erreur : Non autorisé (Token invalide ou expiré).")
     # Si l'erreur est 422, on affiche le détail de ce que Pydantic n'aime pas
-    if response.status_code == 422:
+    elif response.status_code == 422:
         print("❌ Erreur de validation (422) !")
         print("Détails de l'erreur :", response.json())
     else:

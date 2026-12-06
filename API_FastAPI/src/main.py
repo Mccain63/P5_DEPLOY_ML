@@ -2,7 +2,6 @@ import json
 import logging
 import os
 import shutil
-import sys
 import tempfile
 import traceback
 from contextlib import asynccontextmanager
@@ -11,23 +10,29 @@ from typing import Annotated, Any, Literal
 import joblib
 import numpy as np
 import pandas as pd
+
 from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    FastAPI,
-    File,
-    HTTPException,
-    UploadFile,
-    status,
+    APIRouter, BackgroundTasks, FastAPI, File,
+    HTTPException, UploadFile, status, Depends,
 )
-from pydantic import BaseModel
-from .setup_database import setup_everything
+
+from fastapi.security import OAuth2PasswordRequestForm  # utilisé dans /token
 from sqlalchemy import text
+from sqlalchemy.orm import Session
+from pydantic import BaseModel
+
+from API_FastAPI.src.auth import (
+    pwd_context, oauth2_scheme, SECRET_KEY, ALGORITHM,
+    create_access_token, verify_password, get_db,
+    get_current_user, get_current_user_allow_reset, get_user_by_username,
+    UserRole, User, UserCreate, Token, PasswordResetRequest,
+    role_required,
+)
 
 # Ajout de la racine du projet au sys.path
 # Cela permet à Python de trouver le dossier "Load_CSV_to_SQL"
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
+#sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
+#PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
 
 # Imports charger csv dans PostgreSQL suivant schema et nettoyage données
 from Load_CSV_to_SQL.src.Charge_csv_to_sql import process_csv_with_schema
@@ -43,6 +48,11 @@ from Modeling_Train_Predict.src.feature_engineering import create_features
 # Import schemas minimal données bâtiment pour prédiction
 from Modeling_Train_Predict.src.schemas_predict import BuildingPredictionInput
 from Modeling_Train_Predict.src.train_model import train_and_save
+
+from API_FastAPI.src.setup_database import setup_everything
+
+# Utilisé pour localiser les modèles .joblib
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
 
 # Configuration du logging
 logging.basicConfig(level=logging.INFO)
@@ -152,7 +162,7 @@ CLEANED_TABLE = "consobat_cleaned"
 # CsvFile type pour l'upload
 CsvFile = Annotated[UploadFile, File(...)]
 
-def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: float, std_dev: float):
+def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: float, std_dev: float, user_id: int):
     """
     Enregistre la prédiction dans la table prediction_logs en utilisant
     la fonction CAST pour éviter les erreurs de syntaxe avec les paramètres.
@@ -161,8 +171,8 @@ def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: fl
         with engine.connect() as conn:
             # Utilisation de CAST(:param AS jsonb) pour éviter l'ambiguïté du double ":"
             query = text("""
-                INSERT INTO prediction_logs (target, input_data, prediction, uncertainty_std)
-                VALUES (:target, CAST(:input_data AS jsonb), :prediction, :uncertainty_std)
+                INSERT INTO prediction_logs (target, input_data, prediction, uncertainty_std, user_id)
+                VALUES (:target, CAST(:input_data AS jsonb), :prediction, :uncertainty_std, :user_id)
             """)
 
             # On transforme le dictionnaire en string JSON
@@ -172,7 +182,8 @@ def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: fl
                 "target": target,
                 "input_data": input_json_str,
                 "prediction": prediction,
-                "uncertainty_std": std_dev
+                "uncertainty_std": std_dev,
+                "user_id": user_id
             })
             conn.commit()
             logger.info(f"💾 Prédiction logguée avec succès pour la cible: {target}")
@@ -193,8 +204,116 @@ def read_root():
         "models_loaded": {k: (v is not None) for k, v in MODELS.items()}
     }
 
+# --- ENDPOINT D'AUTHENTIFICATION ---
+@router.post("/token", response_model=Token)
+async def login_for_access_token(
+        form_data: OAuth2PasswordRequestForm = Depends(),
+        db: Session = Depends(get_db)
+):
+    user = get_user_by_username(db, form_data.username)
+    if not user or not verify_password(form_data.password, user["hashed_password"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    access_token = create_access_token(data={"sub": user["username"]})
+    return {"access_token": access_token, "token_type": "bearer"}
+
+
+@router.post("/register")
+async def register(user_in: UserCreate, db: Session = Depends(get_db)):
+    # 1. Vérifier si l'utilisateur existe déjà
+    existing_user = get_user_by_username(db, user_in.username)
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Username already registered")
+
+    # 2. Hacher le mot de passe
+    hashed_password = pwd_context.hash(user_in.password)
+
+    # 3. Insérer en base de données
+    db.execute(text("""
+        INSERT INTO users (username, hashed_password, is_active, role, password_reset_required)
+        VALUES (:username, :hashed_password, :is_active, :role, :password_reset_required)
+    """),
+            {
+                "username": user_in.username,
+                "hashed_password": hashed_password,
+                "is_active": True,
+                "role": "user",
+                "password_reset_required": True,
+            }
+        )
+    db.commit()
+
+    return {"msg": "User created successfully"}
+
+# /change-password utilise la version "légère"
+@router.post("/change-password")
+async def change_password(
+    request: PasswordResetRequest,
+    current_user: User = Depends(get_current_user_allow_reset),  # ← pas de blocage
+    db: Session = Depends(get_db),
+):
+    new_hashed = pwd_context.hash(request.new_password)
+    db.execute(text("""
+        UPDATE users
+        SET hashed_password = :h, password_reset_required = FALSE
+        WHERE id = :uid
+    """), {"h": new_hashed, "uid": current_user.id})
+    db.commit()
+    return {"message": "Mot de passe mis à jour. Vous pouvez maintenant utiliser l'API."}
+
+# Créer des utilisateurs - Admin
+@router.post("/admin/create-user", response_model=User)
+async def admin_create_user(
+    user_in: UserCreate,
+    role: UserRole = UserRole.USER,
+    current_user: User = Depends(role_required(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    db.execute(text("""
+        INSERT INTO users (username, hashed_password, is_active, role, password_reset_required)
+        VALUES (:u, :h, TRUE, :r, FALSE)
+        ON CONFLICT (username) DO NOTHING
+    """), {
+        "u": user_in.username,
+        "h": pwd_context.hash(user_in.password),
+        "r": role.value,
+    })
+    db.commit()
+    return User(id=0, username=user_in.username, is_active=True, role=role, password_reset_required=False)
+
+# Gestion des mots de passe reset - Admin
+@router.post("/admin/reset-password")
+async def admin_reset_password(
+    request: PasswordResetRequest,           # ← nouveau paramètre
+    target_username: str,                    # ← qui on reset ?
+    current_user: User = Depends(role_required(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    # 1. Vérifier que la cible existe
+    target = get_user_by_username(db, target_username)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+    # 2. Hacher le nouveau mot de passe
+    new_hashed = pwd_context.hash(request.new_password)
+
+    # 3. Mise à jour
+    db.execute(text("""
+        UPDATE users
+        SET hashed_password = :h, password_reset_required = FALSE
+        WHERE id = :uid
+    """), {"h": new_hashed, "uid": target["id"]})
+    db.commit()
+
+    return {"message": f"Mot de passe de '{target_username}' réinitialisé par {current_user.username}"}
 @router.get("/errors/", response_model=list[ErrorLogEntry])
-async def get_error_logs():
+async def get_error_logs(
+        current_user: User = Depends(role_required(UserRole.DEVELOPER))
+):
     """Récupère l'historique des erreurs survenues en arrière-plan."""
     try:
         with engine.connect() as conn:
@@ -204,12 +323,17 @@ async def get_error_logs():
         raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération des logs : {e!s}")
 
 @app.get("/metrics/{target}", response_model=MetricsResponse)
-async def get_metrics(target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"]):
+async def get_metrics(
+        target: Literal["site_energy_use_wn_kbtu", "total_ghg_emissions"],
+        current_user: User = Depends(role_required(UserRole.DEVELOPER))
+):
     """Récupère les dernières métriques stockées en BDD."""
     try:
-        query = f"SELECT * FROM model_metrics WHERE target = '{target}' ORDER BY timestamp DESC LIMIT 1"
-        metrics_df = pd.read_sql(query, engine)
-
+        metrics_df = pd.read_sql(
+            text("SELECT * FROM model_metrics WHERE target = :target ORDER BY timestamp DESC LIMIT 1"),
+            engine,
+            params={"target": target},
+        )
         if metrics_df.empty:
             raise HTTPException(status_code=404, detail="Aucune métrique trouvée.")
 
@@ -233,9 +357,11 @@ async def get_metrics(target: Literal["site_energy_use_wn_kbtu", "total_ghg_emis
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-
-@app.post("/train_all", response_model=MessageResponse)
-async def train_all_models():
+# --- ENDPOINT D'ENTRAINEMENT ---
+@router.post("/train_all", response_model=MessageResponse)
+async def train_all_models(
+        current_user: User = Depends(role_required(UserRole.DEVELOPER))
+):
     """
     Orchestre le pipeline complet :
     1. Utilise les données nettoyées (consobat_cleaned)
@@ -256,10 +382,11 @@ async def train_all_models():
         logger.exception(f"Erreur lors de l'entraînement : {e!s}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/predict", response_model=DoublePredictionResponse)
+@router.post("/predict", response_model=DoublePredictionResponse)
 async def predict_all(
     data: BuildingPredictionInput,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user)
 ):
     """
     Prédit simultanément l'énergie ET les émissions pour les données fournies.
@@ -347,7 +474,8 @@ async def predict_all(
                 target=target,
                 input_data=data.model_dump(),
                 prediction=float(prediction),
-                std_dev=float(std_dev)
+                std_dev=float(std_dev),
+                user_id=current_user.id
             )
 
         except Exception as e:
@@ -369,7 +497,12 @@ async def predict_all(
     },
 )
 
-async def upload_csv(background_tasks: BackgroundTasks, table_name: str, file: CsvFile):
+async def upload_csv(
+        background_tasks: BackgroundTasks,
+        table_name: str,
+        file: CsvFile,
+        current_user: User = Depends(role_required(UserRole.DEVELOPER))
+):
     if table_name not in ALLOWED_TABLES:
         logger.warning(f"Tentative d'accès non autorisé à la table : {table_name}")
         raise HTTPException(

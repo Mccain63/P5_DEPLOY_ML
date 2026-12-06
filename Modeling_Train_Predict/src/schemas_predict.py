@@ -26,8 +26,6 @@ class BuildingFeatures(BaseModel):
     compliance_status: str = Field(..., alias="compliance_status")
 
     # Caractéristiques de Taille et Structure (Numériques)
-    latitude: float = Field(..., alias="latitude")
-    longitude: float = Field(..., alias="longitude")
     year_built: int = Field(..., alias="year_built")
     number_of_floors: int = Field(..., alias="number_of_floors")
     property_gfa_total: float = Field(..., alias="property_gfa_total")

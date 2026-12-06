@@ -6,8 +6,22 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from API_FastAPI.src.main import app
+from API_FastAPI.src.auth import (
+    get_current_user, User, UserRole,
+)
 
 client = TestClient(app)
+
+# ─── BYPASS AUTH POUR LES TESTS ───────────────────────────────
+_fake_user = User(
+    id=1,
+    username="test_user",
+    is_active=True,
+    role=UserRole.ADMIN,              # admin → passe tous les role_required
+    password_reset_required=False,
+)
+app.dependency_overrides[get_current_user] = lambda: _fake_user
+# ───────────────────────────────────────────────────────────────
 
 # ------------------------------------------------------------------
 # Helper : construire un payload valide pour BuildingPredictionInput
@@ -22,8 +36,6 @@ def _valid_payload():
                 "primary_property_type": "Office",
                 "neighborhood": "Downtown",
                 "compliance_status": "Compliant",
-                "latitude": 47.6,
-                "longitude": -122.3,
                 "year_built": 1995,
                 "number_of_floors": 5,
                 "property_gfa_total": 15000.0,

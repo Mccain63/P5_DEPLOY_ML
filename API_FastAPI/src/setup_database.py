@@ -126,11 +126,13 @@ def setup_everything():
                     target VARCHAR(50),
                     input_data JSONB,
                     prediction FLOAT,
-                    uncertainty_std FLOAT
+                    uncertainty_std FLOAT,
+                    user_id INTEGER
                 );
             """))
             logger.info("✅ Tables de logs initialisées.")
-            logger.info("✅ Tables de logs initialisées.")
+
+            # C. Tables des scores entrainement
             conn.execute(text("""
                  CREATE TABLE IF NOT EXISTS model_metrics (
                     target VARCHAR(50),
@@ -142,6 +144,20 @@ def setup_everything():
                     PRIMARY KEY (target, timestamp) -- <--- La clé est maintenant le couple (cible + moment)
                  );
              """))
+            logger.info("✅ Tables des metrics initialisées.")
+
+            # --- Table des utilisateurs ---
+            conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id SERIAL PRIMARY KEY,
+                    username VARCHAR(50) UNIQUE NOT NULL,
+                    hashed_password TEXT NOT NULL,
+                    is_active BOOLEAN DEFAULT TRUE,
+                    role VARCHAR(20) DEFAULT 'user',  -- <--- AJOUT : 'admin', 'user', 'developer', etc.
+                    password_reset_required BOOLEAN DEFAULT TRUE  -- <--- LE FLAG
+                );
+            """))
+            logger.info("✅ Table 'users' créée/vérifiée.")
     except Exception as e:
         logger.error(f"❌ ÉCHEC CRITIQUE : {e}")
         raise e
