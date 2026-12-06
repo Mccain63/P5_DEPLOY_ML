@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-ci.txt
           pip install pytest pytest-cov flake8 psycopg[binary]
 
       # ────────────────────────────────────────────────────────────────
@@ -137,12 +137,22 @@ jobs:
               input_data      JSONB,
               prediction      DOUBLE PRECISION,
               uncertainty_std DOUBLE PRECISION,
+              user_id         INTEGER,
               timestamp       TIMESTAMP DEFAULT now()
             );
 
             CREATE TABLE IF NOT EXISTS Outliers (
               detection_date  TIMESTAMP,
               osb_building_id INTEGER
+            );
+          
+            CREATE TABLE IF NOT EXISTS users (
+              id                     SERIAL PRIMARY KEY,
+              username               VARCHAR(50) UNIQUE NOT NULL,
+              hashed_password        TEXT NOT NULL,
+              is_active              BOOLEAN DEFAULT TRUE,
+              role                   VARCHAR(20) DEFAULT 'user',
+              password_reset_required BOOLEAN DEFAULT TRUE
             );
           SQL
 
