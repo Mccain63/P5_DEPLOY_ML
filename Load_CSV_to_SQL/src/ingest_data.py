@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 def main():
     # CONFIGURATION : Change ces valeurs selon ton projet
-    CSV_FILE_PATH = "data/consobat_raw_data.csv"  # <--- Assure-toi que ce fichier est dans ton repo !
+    CSV_FILE_PATH = "data/raw"
     TARGET_RAW_TABLE = "donnees_batiment"
     TARGET_CLEANED_TABLE = "consobat_cleaned"
 
@@ -28,6 +28,13 @@ def main():
 
     try:
         logger.info("🚀 [CI] Début du processus d'ingestion automatique...")
+        csv_files = [f for f in os.listdir(RAW_DATA_DIR) if f.endswith(".csv")]
+        if not csv_files:
+            logger.warning(f"⚠️ Aucun fichier CSV trouvé dans {RAW_DATA_DIR}")
+        else:
+            logger.info(f"Trouvé {len(csv_files)} fichier(s) CSV dans {RAW_DATA_DIR}")
+            for filename in csv_files:
+                file_path = os.path.join(RAW_DATA_DIR, filename)
 
         # ÉTAPE 1 : Chargement du CSV vers la table brute (donnees_batiment)
         logger.info(f"Étape 1 : Importation du CSV vers '{TARGET_RAW_TABLE}'")
