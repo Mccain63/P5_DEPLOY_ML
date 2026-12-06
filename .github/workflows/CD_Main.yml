@@ -77,11 +77,11 @@ jobs:
 
       - name: Train Models
         run: |
-          python Modeling_Train_Predict/src/train_model.py
+          python -m Modeling_Train_Predict.src.train_model
 
       - name: Validate Model Performance
         run: |
-          python Modeling_Train_Predict/src/validate_model.py
+          python -m Modeling_Train_Predict.src.validate_model
 
       - name: Upload Trained Models
         if: success()

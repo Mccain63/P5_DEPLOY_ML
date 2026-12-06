@@ -37,7 +37,7 @@ clean:
 ## Initialiser les tables PostgreSQL (setup_database.py)
 .PHONY: db_init
 db_init:
-	$(PYTHON) API_FastAPI/src/setup_database.py
+	$(PYTHON) -m API_FastAPI.src.setup_database
 
 #################################################################################
 # LINT / FORMAT
@@ -92,12 +92,12 @@ run:
 ## Entraîner les deux modèles
 .PHONY: train
 train:
-	$(PYTHON) Modeling_Train_Predict/src/train_model.py
+	$(PYTHON) -m Modeling_Train_Predict.src.train_model
 
 ## Valider R² > 0.40
 .PHONY: validate
 validate:
-	$(PYTHON) Modeling_Train_Predict/src/validate_model.py
+	$(PYTHON) -m Modeling_Train_Predict.src.validate_model
 
 #################################################################################
 # DOCKER (à créer : Dockerfile + docker-compose.yml)
