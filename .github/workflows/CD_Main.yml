@@ -51,7 +51,7 @@ jobs:
   # --- ÉTAPE 2 : ENTRAÎNEMENT & VALIDATION ---
   train_and_validate:
     needs: integration-tests
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -100,6 +100,7 @@ jobs:
         with:
           name: production-models
           path: models/
+          retention-days: 7
 
       # --- ÉTAPE 3 : DÉPLOIEMENT (Simulé) ---
       - name: Deploy to Production
