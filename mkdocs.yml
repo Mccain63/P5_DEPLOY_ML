@@ -1,17 +1,36 @@
-site_name: P5_DEPLOY_ML CONSOBAT Seattle
-site_author: Jerome Laloy
+site_name: P5_DEPLOY_ML — ConsoBat Seattle
+site_author: Jérôme Laloy
+site_description: "Prédiction de la consommation d'énergie et des émissions GHG pour les bâtiments non résidentiels de Seattle."
 
 theme:
   name: material
   palette:
     primary: indigo
     accent: indigo
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - toc.follow
+    - search.suggest
+    - search.highlight
 
 nav:
   - Accueil: index.md
-  - Installation: getting-started.md
-  - Documentation API: api_endpoints.md
-  - Données & Base de données:
-    - Schéma de la base de données: database_schema.md
+  - Installation & Configuration:
+    - Vue d'ensemble: getting-started.md
+    - macOS: install_macos.md
+    - Windows (PowerShell): install_windows.md
+  - Documentation API:
+    - Endpoints: api_endpoints.md
+    - Authentification & Rôles: auth.md
+  - Données:
+    - Schéma BDD: database_schema.md
+    - Ingestion CSV: data_ingestion.md
   - Machine Learning:
     - Feature Engineering: feature_engineering.md
+    - Entraînement & Validation: training.md
+  - Workflows:
+    - Développeur: developer-workflow.md
+    - Utilisateur: user-workflow.md
+  - CI/CD: cicd.md
+  - Tests: testing.md

@@ -1,0 +1,1563 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Prédiction de la consommation d'énergie et des émissions GHG pour les bâtiments non résidentiels de Seattle.">
+      
+      
+        <meta name="author" content="Jérôme Laloy">
+      
+      
+      
+        <link rel="prev" href="../install_macos/">
+      
+      
+        <link rel="next" href="../api_endpoints/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Windows (PowerShell) - P5_DEPLOY_ML — ConsoBat Seattle</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#installation-sous-windows-powershell" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="P5_DEPLOY_ML — ConsoBat Seattle" class="md-header__button md-logo" aria-label="P5_DEPLOY_ML — ConsoBat Seattle" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            P5_DEPLOY_ML — ConsoBat Seattle
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Windows (PowerShell)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Accueil
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../getting-started/" class="md-tabs__link">
+          
+  
+  
+  Installation & Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api_endpoints/" class="md-tabs__link">
+          
+  
+  
+  Documentation API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../database_schema/" class="md-tabs__link">
+          
+  
+  
+  Données
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../feature_engineering/" class="md-tabs__link">
+          
+  
+  
+  Machine Learning
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../developer-workflow/" class="md-tabs__link">
+          
+  
+  
+  Workflows
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cicd/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CI/CD
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../testing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tests
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="P5_DEPLOY_ML — ConsoBat Seattle" class="md-nav__button md-logo" aria-label="P5_DEPLOY_ML — ConsoBat Seattle" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    P5_DEPLOY_ML — ConsoBat Seattle
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation & Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation & Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vue d'ensemble
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install_macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows (PowerShell)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows (PowerShell)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-prerequis-une-seule-fois" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Prérequis (une seule fois)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0. Prérequis (une seule fois)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#01-postgresql-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.1 PostgreSQL 16
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#02-python-312" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2 Python 3.12+
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#03-uv-recommande" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.3 uv (recommandé)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#04-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4 Git
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#05-executionpolicy-powershell-51-uniquement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.5 ExecutionPolicy (PowerShell 5.1 uniquement)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Documentation API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api_endpoints/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Endpoints
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification & Rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Données
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Données
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database_schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schéma BDD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data_ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ingestion CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine Learning
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Machine Learning
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../feature_engineering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Engineering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entraînement & Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workflows
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Développeur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utilisateur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cicd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI/CD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-prerequis-une-seule-fois" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Prérequis (une seule fois)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0. Prérequis (une seule fois)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#01-postgresql-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.1 PostgreSQL 16
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#02-python-312" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2 Python 3.12+
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#03-uv-recommande" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.3 uv (recommandé)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#04-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4 Git
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#05-executionpolicy-powershell-51-uniquement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.5 ExecutionPolicy (PowerShell 5.1 uniquement)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="installation-sous-windows-powershell">🪟 Installation sous Windows — PowerShell</h1>
+<blockquote>
+<p>Testé sous <strong>Windows 11 (23H2+)</strong>, <strong>PowerShell 7+</strong> (recommandé) ou <strong>PowerShell 5.1</strong>, <strong>Terminal Windows</strong> ou <strong>VS Code</strong>.</p>
+<p>⚠️ Les commandes ci-dessous sont écrites pour <strong>PowerShell</strong>.
+Si vous utilisez <strong>CMD</strong>, remplacez les séparateurs par <code>;</code> et adaptez les variables.</p>
+</blockquote>
+<hr />
+<h2 id="0-prerequis-une-seule-fois">0. Prérequis (une seule fois)</h2>
+<h3 id="01-postgresql-16">0.1 PostgreSQL 16</h3>
+<ol>
+<li>Télécharger : <a href="https://www.postgresql.org/download/windows/">https://www.postgresql.org/download/windows/</a></li>
+<li>Installer en choisissant <strong>port 5432</strong> et un mot de passe pour l'admin <code>postgres</code>.</li>
+<li>Vérifier dans PowerShell :</li>
+</ol>
+<p>powershell</p>
+<pre><code>psql --version
+# psql (PostgreSQL 16.x)
+</code></pre>
+<p>Démarrer le service (si non auto-start) :</p>
+<pre><code>Start-Service postgresql-x64-16
+Get-Service postgresql-x64-16   # Status : Running
+</code></pre>
+<p>Créer la base (optionnel) :</p>
+<p>psql -U postgres -c "CREATE DATABASE P5_DEPLOY_ML OWNER postgres;"</p>
+<h3 id="02-python-312">0.2 Python 3.12+</h3>
+<p>Télécharger :</p>
+<pre><code>https://www.python.org/downloads/windows/
+</code></pre>
+<p>Cochez ✅ "Add python.exe to PATH" lors de l'installation.</p>
+<p>Vérifier :</p>
+<pre><code>python --version
+# Python 3.12.x
+</code></pre>
+<p>⚠️ Si python ouvre le Store Microsoft, exécuter :</p>
+<pre><code>py --version
+</code></pre>
+<p>puis utiliser py à la place de python partout dans ce guide.</p>
+<h3 id="03-uv-recommande">0.3 uv (recommandé)</h3>
+<pre><code>powershell -c &quot;irm https://astral.sh/uv/install.ps1 | iex&quot;
+uv --version
+</code></pre>
+<p>Ou via pip :</p>
+<pre><code>pip install uv
+</code></pre>
+<h3 id="04-git">0.4 Git</h3>
+<p>Déjà présent sur Windows 11. Vérifier :</p>
+<pre><code>git --version
+</code></pre>
+<h3 id="05-executionpolicy-powershell-51-uniquement">0.5 ExecutionPolicy (PowerShell 5.1 uniquement)</h3>
+<p>Si vous obtenez "Script running is disabled" :</p>
+<pre><code># Une fois, en tant qu'Administrateur
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+</code></pre>
+<ol>
+<li>Cloner le projet</li>
+</ol>
+<pre><code>cd C:\Users\&lt;votre_user&gt;\Projets
+git clone &lt;url_du_depot&gt;
+cd P5_DEPLOY_ML
+</code></pre>
+<ol>
+<li>Environnement virtuel
+Avec uv (recommandé)</li>
+</ol>
+<pre><code>make install-uv
+# Équivalent PowerShell :
+# uv venv .venv --python 3.12
+# .\.venv\Scripts\Activate.ps1
+# uv pip install -r requirements.txt
+# uv pip install -e .
+</code></pre>
+<p>Avec pip / venv
+```make install</p>
+<h1 id="equivalent-powershell">Équivalent PowerShell :</h1>
+<h1 id="python-m-venv-venv">python -m venv .venv</h1>
+<h1 id="venvscriptsactivateps1">..venv\Scripts\Activate.ps1</h1>
+<h1 id="python-m-pip-install-upgrade-pip">python -m pip install --upgrade pip</h1>
+<h1 id="python-m-pip-install-r-requirementstxt">python -m pip install -r requirements.txt</h1>
+<h1 id="python-m-pip-install-e">python -m pip install -e .</h1>
+<pre><code>Activer / désactiver l'env
+</code></pre>
+<p>..venv\Scripts\Activate.ps1   # activer (préfixe "(.venv)" apparaît)
+deactivate                     # désactiver</p>
+<pre><code>Raccourci VS Code : Ctrl+Shift+P → &quot;Python: Select Interpreter&quot; → choisir .venv.
+
+3. Fichier .env
+</code></pre>
+<h1 id="copier-le-template">Copier le template</h1>
+<p>Copy-Item .env.example .env</p>
+<pre><code></code></pre>
+<h1 id="ou-creer-manuellement">Ou créer manuellement</h1>
+<p>@"
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/P5_DEPLOY_ML
+SEED_ADMIN_USERNAME=admin
+SEED_ADMIN_PASSWORD=MonPassSecret123!
+API_URL=http://127.0.0.1:8080
+"@ | Set-Content -Path .env -Encoding UTF8</p>
+<pre><code>⚠️ Vérifier que .env est dans .gitignore (jamais committer).
+
+4. Initialiser la BDD + seeder l'admin
+</code></pre>
+<p>make db_init
+python seed_users.py</p>
+<pre><code>Vérifier les tables :
+</code></pre>
+<p>psql -U postgres -d P5_DEPLOY_ML -c "\dt"</p>
+<pre><code>5. Lancer l'API
+</code></pre>
+<p>make run</p>
+<h1 id="uvicorn-1270018080-reload">→ uvicorn 127.0.0.1:8080 --reload</h1>
+<pre><code>Dans un deuxième PowerShell (env activé) :
+</code></pre>
+<h1 id="health-check">Health check</h1>
+<p>Invoke-RestMethod -Uri http://127.0.0.1:8080/</p>
+<h1 id="token">Token</h1>
+<p>$body = "username=admin&amp;password=MonPassSecret123!"
+$resp = Invoke-WebRequest -Uri http://127.0.0.1:8080/token -Method POST -Body $body -ContentType "application/x-www-form-urlencoded"
+$token = ($resp.Content | ConvertFrom-Json).access_token</p>
+<pre><code>Prédire
+</code></pre>
+<p>$payload = @{
+  buildings = @(
+    @{
+      ose_building_id = 12345
+      data_year       = 2023
+      building_type   = "Office"
+      primary_property_type = "Office"
+      neighborhood    = "Downtown"
+      compliance_status = "Compliant"
+      year_built      = 1995
+      number_of_floors = 5
+      property_gfa_total   = 15000
+      property_gfa_parking = 5000
+      property_gfa_buildings = 15000
+    }
+  )
+} | ConvertTo-Json</p>
+<pre><code></code></pre>
+<p>Invoke-RestMethod -Uri http://127.0.0.1:8080/predict <code>-Method POST</code>
+  -Headers @{ Authorization = "Bearer $token" } <code>-ContentType "application/json"</code>
+  -Body $payload</p>
+<pre><code>💡 Alternative curl.exe (préinstallé sur Win 10 1803+ / Win 11) :
+</code></pre>
+<p>curl.exe -s http://127.0.0.1:8080/
+curl.exe -s -X POST http://127.0.0.1:8080/token `
+  -d "username=admin&amp;password=MonPassSecret123!"</p>
+<pre><code>6. Entraîner les modèles
+</code></pre>
+<p>make train</p>
+<pre><code>ou
+</code></pre>
+<p>$token = ...   # comme ci-dessus
+curl.exe -s -X POST http://127.0.0.1:8080/train_all `
+  -H "Authorization: Bearer $token"</p>
+<pre><code>Vérifier les artefacts :
+
+Get-ChildItem models\
+</code></pre>
+<h1 id="consobat_model_site_energy_use_wn_kbtujoblib">consobat_model_site_energy_use_wn_kbtu.joblib</h1>
+<h1 id="consobat_model_total_ghg_emissionsjoblib">consobat_model_total_ghg_emissions.joblib</h1>
+<h1 id="feature_cols_joblib-col_types_joblib-final_features_txt">feature_cols_<em>.joblib / col_types_</em>.joblib / final_features_*.txt</h1>
+<pre><code>7. Lancer les tests
+</code></pre>
+<p>make test</p>
+<pre><code>ou
+</code></pre>
+<p>python -m pytest tests/ -v</p>
+<pre><code>---
+</code></pre>
+<p>make coverage</p>
+<pre><code>ou
+</code></pre>
+<p>python -m pytest tests/ --cov=API_FastAPI --cov=Load_CSV_to_SQL --cov=Modeling_Train_Predict --cov-report=html</p>
+<pre><code>---
+</code></pre>
+<p>make ci_local</p>
+<pre><code>8. Documentation locale (optionnel)
+</code></pre>
+<p>pip install mkdocs-material
+mkdocs serve</p>
+<h1 id="http1270018000">→ http://127.0.0.1:8000</h1>
+<pre><code>## Dépannage fréquent (Windows / PowerShell)
+
+|Symptôme   |Cause  |Solution|
+|---    |--- |--- |
+|Activate.ps1 cannot be loaded  |ExecutionPolicy    |Set-ExecutionPolicy -Scope CurrentUser RemoteSigned|
+|python → ouvre le Store    |Symlink Microsoft Store    |Utiliser py ou ajouter le vrai chemin Python au PATH|
+|psql: FATAL: role &quot;postgres&quot; does not exist    |Service PG pas démarré |Start-Service postgresql-x64-16|
+|OSError: DATABASE_URL manquante|   .env absent |Vérifier que .env est à la racine du projet|
+|Port 8080 déjà utilisé |Un autre service   |`netstat -ano|
+|make: command not found    |Make absent|   Installer Gnu Make pour Windows ou utiliser les commandes équivalentes|
+|ImportError: Load_CSV_to_SQL   |sys.path|  Lancer via make (qui ajuste le PATH) ou ajouter les dossiers src dans conftest.py|
+|uv non reconnu |Non au PATH    |Redémarrer PowerShell après install, ou ajouter %USERPROFILE%\.local\bin au PATH|
+|Erreur psycopg (binary)    |Missing DLL|   pip install psycopg[binary] (déjà dans requirements.txt)|
+
+### Astuce : profil PowerShell (activation auto)
+
+Ajouter à $PROFILE (créer le fichier s'il n'existe pas) :
+</code></pre>
+<h1 id="configpowershellmicrosoftpowershell_profileps1-wsl">~/.config/powershell/Microsoft.PowerShell_profile.ps1  (WSL)</h1>
+<h1 id="profile-cusersdocumentspowershellmicrosoftpowershell_profileps1">$PROFILE  →  C:\Users\<user>\Documents\PowerShell\Microsoft.PowerShell_profile.ps1</h1>
+<pre><code>Auto-activer le venv quand on entre dans le dossier projet
+</code></pre>
+<p>function Enter-P5Dir {
+    Push-Location $args[0]
+    if (Test-Path .venv\Scripts\Activate.ps1) {
+        . ..venv\Scripts\Activate.ps1
+    }
+}
+```</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "toc.follow", "search.suggest", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

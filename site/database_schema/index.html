@@ -1,0 +1,2090 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Prédiction de la consommation d'énergie et des émissions GHG pour les bâtiments non résidentiels de Seattle.">
+      
+      
+        <meta name="author" content="Jérôme Laloy">
+      
+      
+      
+        <link rel="prev" href="../auth/">
+      
+      
+        <link rel="next" href="../data_ingestion/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Schéma BDD - P5_DEPLOY_ML — ConsoBat Seattle</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#schema-de-la-base-de-donnees" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="P5_DEPLOY_ML — ConsoBat Seattle" class="md-header__button md-logo" aria-label="P5_DEPLOY_ML — ConsoBat Seattle" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            P5_DEPLOY_ML — ConsoBat Seattle
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Schéma BDD
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Accueil
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting-started/" class="md-tabs__link">
+          
+  
+  
+  Installation & Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api_endpoints/" class="md-tabs__link">
+          
+  
+  
+  Documentation API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Données
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../feature_engineering/" class="md-tabs__link">
+          
+  
+  
+  Machine Learning
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../developer-workflow/" class="md-tabs__link">
+          
+  
+  
+  Workflows
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cicd/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CI/CD
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../testing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tests
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="P5_DEPLOY_ML — ConsoBat Seattle" class="md-nav__button md-logo" aria-label="P5_DEPLOY_ML — ConsoBat Seattle" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    P5_DEPLOY_ML — ConsoBat Seattle
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation & Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation & Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vue d'ensemble
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install_macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install_windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows (PowerShell)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Documentation API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api_endpoints/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Endpoints
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentification & Rôles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Données
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Données
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schéma BDD
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schéma BDD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-vue-densemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Vue d'ensemble
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-diagramme-erd-mermaid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Diagramme ERD (Mermaid)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-description-des-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Description des tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Description des tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-donnees_batiment-donnees-brutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 donnees_batiment — Données brutes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-consobat_cleaned-donnees-nettoyees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 consobat_cleaned — Données nettoyées
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#33-model_metrics-metriques-de-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 model_metrics — Métriques de performance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#34-prediction_logs-historique-des-predictions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 prediction_logs — Historique des prédictions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.4 prediction_logs — Historique des prédictions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#35-error_logs-journal-des-erreurs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 error_logs — Journal des erreurs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36-users-comptes-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 users — Comptes &amp; rôles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#37-outliers-snapshots-etl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.7 Outliers — Snapshots ETL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#38-staging_donnees_batiment-table-transitoire" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.8 staging_donnees_batiment — Table transitoire
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-flux-de-donnees-resume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Flux de données (résumé)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-notes-de-conception" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Notes de conception
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data_ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ingestion CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine Learning
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Machine Learning
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../feature_engineering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature Engineering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entraînement & Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workflows
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Développeur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utilisateur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cicd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI/CD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-vue-densemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Vue d'ensemble
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-diagramme-erd-mermaid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Diagramme ERD (Mermaid)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-description-des-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Description des tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Description des tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-donnees_batiment-donnees-brutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 donnees_batiment — Données brutes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-consobat_cleaned-donnees-nettoyees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 consobat_cleaned — Données nettoyées
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#33-model_metrics-metriques-de-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 model_metrics — Métriques de performance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#34-prediction_logs-historique-des-predictions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 prediction_logs — Historique des prédictions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.4 prediction_logs — Historique des prédictions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#35-error_logs-journal-des-erreurs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 error_logs — Journal des erreurs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36-users-comptes-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 users — Comptes &amp; rôles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#37-outliers-snapshots-etl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.7 Outliers — Snapshots ETL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#38-staging_donnees_batiment-table-transitoire" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.8 staging_donnees_batiment — Table transitoire
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-flux-de-donnees-resume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Flux de données (résumé)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-notes-de-conception" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Notes de conception
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="schema-de-la-base-de-donnees">Schéma de la base de données</h1>
+<p>Base <strong>PostgreSQL 15+</strong> — schéma principal : <strong><code>P5_DEPLOY_ML</code></strong>.</p>
+<p>Toutes les tables sont créées automatiquement par <code>setup_everything()</code>
+(<code>API_FastAPI/src/setup_database.py</code>) au démarrage de l'API (lifespan)
+ou via <code>make db_init</code>.</p>
+<hr />
+<h2 id="1-vue-densemble">1. Vue d'ensemble</h2>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Rôle</th>
+<th>Clé primaire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>donnees_batiment</code></td>
+<td>Données brutes (CSV)</td>
+<td><code>ose_building_id</code></td>
+</tr>
+<tr>
+<td><code>consobat_cleaned</code></td>
+<td>Données nettoyées (prêtes pour le ML)</td>
+<td><code>ose_building_id</code></td>
+</tr>
+<tr>
+<td><code>model_metrics</code></td>
+<td>Métriques d'entraînement / test par cible</td>
+<td><code>(target, timestamp)</code></td>
+</tr>
+<tr>
+<td><code>prediction_logs</code></td>
+<td>Historique des prédictions API</td>
+<td><code>id</code> (SERIAL)</td>
+</tr>
+<tr>
+<td><code>error_logs</code></td>
+<td>Journal des erreurs en tâche de fond</td>
+<td><code>id</code> (SERIAL)</td>
+</tr>
+<tr>
+<td><code>users</code></td>
+<td>Comptes &amp; rôles (auth JWT)</td>
+<td><code>id</code> (SERIAL)</td>
+</tr>
+<tr>
+<td><code>Outliers</code></td>
+<td>Lignes écartées par le pipeline ETL</td>
+<td><em>(aucune PK, append)</em></td>
+</tr>
+<tr>
+<td><code>staging_donnees_batiment</code></td>
+<td><strong>Transitoire</strong> — créée/détruite lors de l'upload CSV</td>
+<td><code>ose_building_id</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong><code>staging_donnees_batiment</code></strong> n'est <strong>pas</strong> une table persistante :
+elle est créée par <code>to_sql(if_exists='replace')</code> puis supprimée
+(<code>DROP TABLE</code>) après l'upsert vers <code>donnees_batiment</code>.
+Elle n'apparaît que durant le traitement d'un fichier CSV.</p>
+</blockquote>
+<hr />
+<h2 id="2-diagramme-erd-mermaid">2. Diagramme ERD (Mermaid)</h2>
+<pre><code class="language-mermaid">erDiagram
+    %% ──────────────────────────────────────────────
+    %%  DONNÉES BÂTIMENTS
+    %% ──────────────────────────────────────────────
+    donnees_batiment {
+        bigint   ose_building_id        PK
+        int      data_year
+        string   building_type
+        string   primary_property_type
+        string   property_name
+        string   address
+        string   city
+        string   state
+        string   zip_code
+        string   tax_parcel_id
+        int      council_district_code
+        string   neighborhood
+        float    latitude
+        float    longitude
+        int      year_built
+        int      number_of_floors
+        float    number_of_buildings
+        float    property_gfa_total
+        float    property_gfa_parking
+        float    property_gfa_buildings
+        string   compliance_status
+        string   list_of_all_property_use_types
+        string   largest_property_use_type
+        float    largest_property_use_type_gfa
+        string   second_largest_property_use_type
+        float    second_largest_property_use_type_gfa
+        string   third_largest_property_use_type
+        float    third_largest_property_use_type_gfa
+        string   years_energy_star_certified
+        float    energy_star_score
+        float    site_eui_kBtu_sf
+        float    site_eui_wn_kBtu_sf
+        float    source_eui_kBtu_sf
+        float    source_eui_wn_kBtu_sf
+        float    site_energy_use_kBtu
+        float    site_energy_use_wn_kbtu
+        float    steam_use_kBtu
+        float    electricity_kWh
+        float    electricity_kBtu
+        float    natural_gas_therms
+        float    natural_gas_kBtu
+        boolean  default_data
+        string   comments
+        string   outlier
+        float    total_ghg_emissions
+        float    ghg_emissions_intensity
+    }
+
+    consobat_cleaned {
+        bigint   ose_building_id        PK
+        int      data_year
+        string   primary_property_type
+        string   neighborhood
+        float    latitude
+        float    longitude
+        int      year_built
+        float    number_of_buildings
+        int      number_of_floors
+        float    property_gfa_total
+        float    property_gfa_parking
+        float    property_gfa_buildings
+        string   compliance_status
+        string   list_of_all_property_use_types
+        string   largest_property_use_type
+        float    largest_property_use_type_gfa
+        string   second_largest_property_use_type
+        float    second_largest_property_use_type_gfa
+        string   third_largest_property_use_type
+        float    third_largest_property_use_type_gfa
+        float    site_energy_use_wn_kbtu
+        float    steam_use_kbtu
+        float    electricity_kbtu
+        float    natural_gas_kbtu
+        string   outlier
+        float    total_ghg_emissions
+        int      mono_multi_usage
+    }
+
+    %% ──────────────────────────────────────────────
+    %%  UTILISATEURS &amp; AUTH
+    %% ──────────────────────────────────────────────
+    users {
+        int      id                     PK
+        string   username               UK
+        string   hashed_password        &quot;bcrypt&quot;
+        boolean  is_active              &quot;default TRUE&quot;
+        string   role                   &quot;admin|developer|user&quot;
+        boolean  password_reset_required &quot;default TRUE&quot;
+    }
+
+    %% ──────────────────────────────────────────────
+    %%  MODÈLE &amp; MÉTRIQUES
+    %% ──────────────────────────────────────────────
+    model_metrics {
+        string   target                 PK
+        timestamp timestamp            PK
+        float    r2_train
+        float    r2_train_std
+        float    rmse_train
+        float    rmse_train_std
+        float    mae_train
+        float    mae_train_std
+        float    r2_test
+        float    rmse_test
+        float    mae_test
+    }
+
+    %% ──────────────────────────────────────────────
+    %%  LOGS
+    %% ──────────────────────────────────────────────
+    prediction_logs {
+        int      id                     PK  &quot;SERIAL&quot;
+        timestamp timestamp
+        string   target                 &quot;50 chars&quot;
+        jsonb    input_data
+        float    prediction
+        float    uncertainty_std
+        int      user_id                FK
+    }
+
+    error_logs {
+        int      id                     PK  &quot;SERIAL&quot;
+        timestamp timestamp
+        string   task_name              &quot;255 chars&quot;
+        text     error_message
+        text     traceback
+        string   target_table           &quot;255 chars&quot;
+    }
+
+    %% ──────────────────────────────────────────────
+    %%  OUTLIERS (snapshots ETL)
+    %% ──────────────────────────────────────────────
+    Outliers {
+        int      osb_building_id
+        int      data_year
+        string   outlier
+        float    electricity_kbtu
+        float    natural_gas_kbtu
+        float    steam_use_kbtu
+        int      number_of_buildings
+        int      number_of_floors
+        string   detection_date         &quot;TIMESTAMP&quot;
+    }
+
+    %% ══════════════════════════════════════════════
+    %%  RELATIONS
+    %% ══════════════════════════════════════════════
+
+    %% ETL : 1-1 par ose_building_id (transformation, pas de FK SQL)
+    donnees_batiment ||--|| consobat_cleaned : &quot;ETL (1-1 via ose_building_id)&quot;
+
+    %% Prédiction : 1 utilisateur → N prédictions (FK logique)
+    users ||--o{ prediction_logs : &quot;user_id FK&quot;
+
+    %% Métriques : 1 cible × 1 timestamp → 1 ligne
+    model_metrics ||--o{ consobat_cleaned : &quot;entraîné sur&quot;
+
+    %% Erreurs : target_table référence le nom de table (VARCHAR, pas FK)
+    error_logs }o--|| donnees_batiment : &quot;target_table (nom, pas FK)&quot;
+
+    %% Outliers : snapshot des lignes écartées par l'ETL
+    consobat_cleaned |o--o{ Outliers : &quot;lignes écartées&quot;
+</code></pre>
+<p>Note sur les relations : les flèches ETL et target_table représentent des liens logiques (même clé métier / même nom de table). Seule la relation users → prediction_logs est une vraie FK (colonne user_id INTEGER). PostgreSQL n'applique pas de REFERENCES sur target_table car ce champ contient des noms de tables (chaînes), pas des IDs.</p>
+<h2 id="3-description-des-tables">3. Description des tables</h2>
+<h3 id="31-donnees_batiment-donnees-brutes">3.1 donnees_batiment — Données brutes</h3>
+<p>Créée à partir du schéma Pydantic BuildingSchema (API_FastAPI/src/schemas.py) via create_table_from_pydantic().</p>
+<pre><code>PK : ose_building_id (BIGINT, NOT NULL)
+Upsert : ON CONFLICT (ose_building_id) DO UPDATE SET … lors de l'import CSV (via la table transitoire staging_donnees_batiment).
+Toutes les colonnes optionnelles acceptent NULL.
+Les alias CSV (ex. OSEBuildingID → ose_building_id) sont résolus par Pydantic (populate_by_name=True).
+</code></pre>
+<h3 id="32-consobat_cleaned-donnees-nettoyees">3.2 consobat_cleaned — Données nettoyées</h3>
+<p>Créée par setup_everything() avec un CREATE TABLE IF NOT EXISTS explicite (25 colonnes). Peuplée par run_pipeline().</p>
+<p>Colonnes cibles pour le ML :</p>
+<ul>
+<li>site_energy_use_wn_kbtu</li>
+<li>total_ghg_emissions</li>
+</ul>
+<p>Colonnes dérivées stockées en BDD :</p>
+<ul>
+<li>
+<p>mono_multi_usage (INTEGER) : nombre d'usages (list_of_all_property_use_types.count(',') + 1).
+Colonnes dérivées NON stockées (produites par create_features() à l'exécution, pas en BDD) :</p>
+</li>
+<li>
+<p>compliance_status_mapped : mapping métier (Bien, Bien_ancien, Mauvais_high, Mauvais_low, erreur, autre).</p>
+</li>
+<li>year_decade : décennie de construction (ex. 2010s).</li>
+<li>usage_Type_{Catégorie} : colonnes pivotées (GFA par type d'usage).
+⚠️ Ces trois familles de features sont calculées à la volée par create_features() pendant l'entraînement et la prédiction. Elles n'apparaissent pas dans le schéma SQL.</li>
+</ul>
+<h2 id="33-model_metrics-metriques-de-performance">3.3 model_metrics — Métriques de performance</h2>
+<p>Clé composite : (target, timestamp). Une ligne est insérée par train_and_save() pour chaque cible à chaque entraînement.</p>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>target</td>
+<td>VARCHAR(50)</td>
+<td>Cible : site_energy_use_wn_kbtu ou total_ghg_emissions</td>
+</tr>
+<tr>
+<td>timestamp</td>
+<td>TIMESTAMP</td>
+<td>Date/heure de l'entraînement (DEFAULT CURRENT_TIMESTAMP)</td>
+</tr>
+<tr>
+<td>r2_train</td>
+<td>FLOAT</td>
+<td>R² moyen (CV 5-fold)</td>
+</tr>
+<tr>
+<td>r2_train_std</td>
+<td>FLOAT</td>
+<td>Écart-type du R² (CV)</td>
+</tr>
+<tr>
+<td>rmse_train</td>
+<td>FLOAT</td>
+<td>RMSE moyen (CV)</td>
+</tr>
+<tr>
+<td>rmse_train_std</td>
+<td>FLOAT</td>
+<td>Écart-type du RMSE (CV)</td>
+</tr>
+<tr>
+<td>mae_train</td>
+<td>FLOAT</td>
+<td>MAE moyen (CV)</td>
+</tr>
+<tr>
+<td>mae_train_std</td>
+<td>FLOAT</td>
+<td>Écart-type du MAE (CV)</td>
+</tr>
+<tr>
+<td>r2_test</td>
+<td>FLOAT</td>
+<td>R² sur l'ensemble de test (20 %)</td>
+</tr>
+<tr>
+<td>rmse_test</td>
+<td>FLOAT</td>
+<td>RMSE sur le test</td>
+</tr>
+<tr>
+<td>mae_test</td>
+<td>FLOAT</td>
+<td>MAE sur le test</td>
+</tr>
+</tbody>
+</table>
+<h2 id="34-prediction_logs-historique-des-predictions">3.4 prediction_logs — Historique des prédictions</h2>
+<p>Chaque appel à POST /predict insère une ligne via log_prediction_to_db() (BackgroundTask).</p>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>SERIAL PK</td>
+<td>Identifiant auto-incrementé</td>
+</tr>
+<tr>
+<td>timestamp</td>
+<td>TIMESTAMP</td>
+<td>Date/heure de la prédiction</td>
+</tr>
+<tr>
+<td>target</td>
+<td>VARCHAR(50)</td>
+<td>Cible prédite</td>
+</tr>
+<tr>
+<td>input_data</td>
+<td>JSONB</td>
+<td>Payload complet envoyé par le client</td>
+</tr>
+<tr>
+<td>prediction</td>
+<td>FLOAT</td>
+<td>Valeur prédite (échelle originale)</td>
+</tr>
+<tr>
+<td>uncertainty_std</td>
+<td>FLOAT</td>
+<td>Écart-type des 200 arbres</td>
+</tr>
+<tr>
+<td>user_id</td>
+<td>INTEGER</td>
+<td>ID de l'utilisateur qui a appelé l'API</td>
+</tr>
+</tbody>
+</table>
+<p>La relation user_id → users.id est une FK logique (non contrainte par SQL, mais vérifiée en application).</p>
+<h3 id="35-error_logs-journal-des-erreurs">3.5 error_logs — Journal des erreurs</h3>
+<p>Insérée par log_error_to_db() en cas d'exception pendant le traitement asynchrone (upload CSV, nettoyage).</p>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>SERIAL PK</td>
+<td>Identifiant auto-incrementé</td>
+</tr>
+<tr>
+<td>timestamp</td>
+<td>TIMESTAMP</td>
+<td>Date/heure de l'erreur</td>
+</tr>
+<tr>
+<td>task_name</td>
+<td>VARCHAR(255)</td>
+<td>Nom de la tâche (ex. process_and_clean)</td>
+</tr>
+<tr>
+<td>error_message</td>
+<td>TEXT</td>
+<td>Message d'erreur</td>
+</tr>
+<tr>
+<td>traceback</td>
+<td>TEXT</td>
+<td>Stack trace complète</td>
+</tr>
+<tr>
+<td>target_table</td>
+<td>VARCHAR(255)</td>
+<td>Table concernée (ex. donnees_batiment)</td>
+</tr>
+</tbody>
+</table>
+<p>target_table est un nom de table (chaîne), pas une FK. Consultable via GET /errors/ (rôle developer+).</p>
+<h3 id="36-users-comptes-roles">3.6 users — Comptes &amp; rôles</h3>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>SERIAL PK</td>
+<td>Identifiant auto-incrementé</td>
+</tr>
+<tr>
+<td>username</td>
+<td>VARCHAR(50)</td>
+<td>UK Nom unique</td>
+</tr>
+<tr>
+<td>hashed_password</td>
+<td>TEXT</td>
+<td>Haché bcrypt (passlib)</td>
+</tr>
+<tr>
+<td>is_active</td>
+<td>BOOLEAN</td>
+<td>DEFAULT TRUE — désactivation par l'admin</td>
+</tr>
+<tr>
+<td>role</td>
+<td>VARCHAR(20)</td>
+<td>admin (3) / developer (2) / user (1)</td>
+</tr>
+<tr>
+<td>password_reset_required</td>
+<td>BOOLEAN</td>
+<td>DEFAULT TRUE — bloque l'API si TRUE</td>
+</tr>
+<tr>
+<td>Voir Authentification &amp; Rôles pour le flux complet.</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="37-outliers-snapshots-etl">3.7 Outliers — Snapshots ETL</h3>
+<p>Créée dynamiquement par handle_outliers_and_negatives() dans clean_consobat_data.py via to_sql(if_exists='append'). Contient les lignes avant clipping (traçabilité).</p>
+<table>
+<thead>
+<tr>
+<th>Colonne</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(colonnes du DataFrame source)</td>
+<td>—</td>
+<td>Miroir de consobat_cleaned</td>
+</tr>
+<tr>
+<td>detection_date</td>
+<td>TIMESTAMP</td>
+<td>Date de détection</td>
+</tr>
+<tr>
+<td>Cette table n'a pas de PK (mode append). Elle peut croître indéfiniment ; un purge périodique est recommandé.</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="38-staging_donnees_batiment-table-transitoire">3.8 staging_donnees_batiment — Table transitoire</h3>
+<p>Créée par process_csv_with_schema() lors de l'upload CSV :</p>
+<p>to_sql(staging_table, if_exists='replace')   ← premier chunk
+to_sql(staging_table, if_exists='append')    ← chunks suivants
+INSERT … SELECT … FROM staging ON CONFLICT   ← upsert atomique
+DROP TABLE staging_donnees_batiment          ← nettoyage
+Elle n'existe pas en dehors du traitement d'un fichier. En cas d'exception, un DROP TABLE IF EXISTS est tenté dans le finally.</p>
+<h2 id="4-flux-de-donnees-resume">4. Flux de données (résumé)</h2>
+<p>CSV externe
+    │
+    ▼  POST /upload-csv/  (rôle developer)
+    │
+    staging_donnees_batiment  ←── transitoire
+    │
+    ▼  Upsert ON CONFLICT(ose_building_id)
+    │
+    donnees_batiment
+    │
+    ▼  run_pipeline() : extract → clean → load
+    │
+    consobat_cleaned  ──────►  Outliers  (lignes écartées)
+    │
+    ▼  train_and_save()
+    │
+    model_metrics  (SQL)  +  models/*.joblib  (disque)
+    │
+    ▼  POST /predict  (rôle user+)
+    │
+    prediction_logs  ──►  user_id  →  users</p>
+<h2 id="5-notes-de-conception">5. Notes de conception</h2>
+<table>
+<thead>
+<tr>
+<th>Décision</th>
+<th>Justification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ose_building_id comme PK unique sur donnees_batiment / consobat_cleaned</td>
+<td>Permet l'upsert idempotent (ON CONFLICT)</td>
+</tr>
+<tr>
+<td>model_metrics avec PK composite (target, timestamp)</td>
+<td>Historique complet : plusieurs entraînements par cible</td>
+</tr>
+<tr>
+<td>input_data en JSONB (pas TEXT)</td>
+<td>Requêtes futures sur le contenu sans dé-sérialisation</td>
+</tr>
+<tr>
+<td>target_table en error_logs est un VARCHAR (pas FK)</td>
+<td>Il référence des noms de tables, pas des IDs</td>
+</tr>
+<tr>
+<td>Outliers sans PK, mode append</td>
+<td>Traçabilité simple ; purge périodique recommandée</td>
+</tr>
+<tr>
+<td>staging_donnees_batiment transitoire</td>
+<td>Isolation du traitement : rollback complet en cas d'erreur</td>
+</tr>
+<tr>
+<td>hashed_password en TEXT (pas VARCHAR)</td>
+<td>La taille bcrypt (60 chars) varie avec la version</td>
+</tr>
+<tr>
+<td>role en VARCHAR (pas ENUM)</td>
+<td>Flexibilité : ajout de rôles sans migration</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "toc.follow", "search.suggest", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
