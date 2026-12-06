@@ -28,22 +28,22 @@ def main():
 
     try:
         logger.info("🚀 [CI] Début du processus d'ingestion automatique...")
-        csv_files = [f for f in os.listdir(RAW_DATA_DIR) if f.endswith(".csv")]
+        csv_files = [f for f in os.listdir(CSV_FILE_PATH) if f.endswith(".csv")]
         if not csv_files:
-            logger.warning(f"⚠️ Aucun fichier CSV trouvé dans {RAW_DATA_DIR}")
+            logger.warning(f"⚠️ Aucun fichier CSV trouvé dans {CSV_FILE_PATH}")
         else:
-            logger.info(f"Trouvé {len(csv_files)} fichier(s) CSV dans {RAW_DATA_DIR}")
+            logger.info(f"Trouvé {len(csv_files)} fichier(s) CSV dans {CSV_FILE_PATH}")
             for filename in csv_files:
-                file_path = os.path.join(RAW_DATA_DIR, filename)
+                file_path = os.path.join(CSV_FILE_PATH, filename)
 
-        # ÉTAPE 1 : Chargement du CSV vers la table brute (donnees_batiment)
-        logger.info(f"Étape 1 : Importation du CSV vers '{TARGET_RAW_TABLE}'")
-        process_csv_with_schema(
-            temp_file_path=CSV_FILE_PATH,
-            filename=os.path.basename(CSV_FILE_PATH),
-            table_name=TARGET_RAW_TABLE,
-            schema_model=BuildingSchema
-        )
+                # ÉTAPE 1 : Chargement du CSV vers la table brute (donnees_batiment)
+                logger.info(f"Étape 1 : Importation du CSV vers '{TARGET_RAW_TABLE}'")
+                process_csv_with_schema(
+                    temp_file_path=file_path,
+                    filename=filename,
+                    table_name=TARGET_RAW_TABLE,
+                    schema_model=BuildingSchema
+                )
 
         # ÉTAPE 2 : Lancement du pipeline de nettoyage (vers consobat_cleaned)
         logger.info(f"Étape 2 : Nettoyage et transformation vers '{TARGET_CLEANED_TABLE}'")
