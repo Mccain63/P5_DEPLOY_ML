@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p5_deploy_ml"
+version = "0.1.0"
+description = "Projet de déploiement ML sur base du P3"
+authors = [
+  { name = "Jerome Laloy" },
+]
+
+requires-python = ">=3.12"
+
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "pandas",
+    "pydantic",
+    "python-dotenv",
+    "psycopg",
+    "psycopg[binary]",
+    "scikit-learn",
+    "numpy",
+    "joblib",
+    "ipython>=9.18.1",
+    "jupyterlab>=4.6.6",
+    "matplotlib>=3.11.2",
+    "mkdocs>=1.6.1",
+    "notebook>=7.6.5",
+    "pip>=26.3",
+    "pytest>=9.2.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.17.6",
+    "python-multipart>=0.0.34",
+    "jose>=1.0.0",
+    "python-jose[cryptography]>=3.5.0",
+    "passlib>=1.9.6",
+    "bcrypt>=5.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "API_FastAPI/src", "Modeling_Train_Predict/src", "Load_CSV_to_SQL/src"]
+
+[dependency-groups]
+dev = [
+    "mkdocs-material>=9.8.2",
+]
+
+[tool.setuptools.packages.find]
+# On liste uniquement les dossiers qui contiennent du code source et un __init__.py
+where = [
+    "API_FastAPI/src",
+    "Load_CSV_to_SQL/src",
+    "Modeling_Train_Predict/src",
+    "Train_Model/src",
+    "tests",
+]
+exclude = [
+    "*__pycache__*",
+    "*.egg-info",
+    "data*",
+    "models*",
+    "reports*",
+    "notebooks*",
+    "references*",
+    "site*"
+]
