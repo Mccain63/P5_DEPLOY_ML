@@ -13,7 +13,7 @@ from Modeling_Train_Predict.src.feature_engineering import create_features
 
 # 1. Configuration du chemin racine du projet
 # On remonte de deux niveaux pour atteindre la racine depuis le dossier 'src'
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 # 2. Configuration du Logging
 logging.basicConfig(
