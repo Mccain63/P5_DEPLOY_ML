@@ -39,6 +39,10 @@ clean:
 db_init:
 	$(PYTHON) -m API_FastAPI.src.setup_database
 
+## Ingestion et nettoyage des données
+.PHONY: ingest
+ingest:
+	$(PYTHON) -m Load_CSV_to_SQL.src.ingest_data
 #################################################################################
 # LINT / FORMAT
 #################################################################################
