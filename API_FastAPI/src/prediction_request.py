@@ -24,15 +24,15 @@ auth_payload = {
 
 try:
     print("🔑 Authentification en cours...")
-    auth_response = requests.post(url_token, data=auth_payload)
+    auth_response = requests.post(URL_TOKEN, data=auth_payload)
     auth_response.raise_for_status()
     token = auth_response.json()["access_token"]
     print("✅ Token obtenu avec succès.")
-except Exception as e:
+except requests.exceptions.RequestException as e:
     print(f"❌ Échec de l'authentification : {e}")
-    exit()
-except Exception as e:
-    print(f"❌ Erreur inattendue lors de l'authentification : {e}")
+    exit(1)
+except (KeyError, ValueError) as e:
+    print(f"❌ Réponse malformée du serveur d'authentification : {e}")
     exit(1)
 
 # payload de requete qui respecte strictement le schéma BuildingPredictionInput
