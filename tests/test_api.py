@@ -78,31 +78,31 @@ def test_predict_no_model_error():
 def test_predict_success(mock_cf):
     # --- create_features retourne 5 valeurs ---
     fake_X = pd.DataFrame({
-        "property_gfa_total": [1.0],
+        "property_gfa_buildings": [1.0],
         "compliance_status_mapped": ["compliant"],
     })
     mock_cf.return_value = (
         fake_X,
         None,
         MagicMock(),
-        ["property_gfa_total"],
+        ["property_gfa_buildings"],
         ["compliance_status_mapped"],
     )
 
     # --- joblib.load : feature_cols puis col_types ---
     def _fake_joblib_load(path):
         if "feature_cols" in path:
-            return ["property_gfa_total", "compliance_status_mapped"]
+            return ["property_gfa_buildings", "compliance_status_mapped"]
         if "col_types" in path:
             return {
-                "numeric_features": ["property_gfa_total"],
+                "numeric_features": ["property_gfa_buildings"],
                 "categorical_features": ["compliance_status_mapped"],
             }
         return []
 
     # --- modèle fake avec named_steps ---
     fake_tree = MagicMock()
-    fake_tree.predict.return_value = np.array([5500.5])
+    fake_tree.predict.return_value = np.array([np.log1p(5500.5)])
 
     fake_regressor = MagicMock()
     fake_regressor.estimators_ = [fake_tree]
@@ -111,7 +111,7 @@ def test_predict_success(mock_cf):
     fake_preprocessor.transform.return_value = np.array([[0.0]])
 
     fake_model = MagicMock()
-    fake_model.predict.return_value = [5500.5]
+    fake_model.predict.return_value = [np.log1p(5500.5)]
     fake_model.named_steps = {
         "regressor": fake_regressor,
         "preprocessor": fake_preprocessor,

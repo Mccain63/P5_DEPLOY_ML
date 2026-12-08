@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import traceback
+import math
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
@@ -163,21 +164,31 @@ CLEANED_TABLE = "consobat_cleaned"
 CsvFile = Annotated[UploadFile, File(...)]
 
 def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: float, std_dev: float, user_id: int):
-    """
-    Enregistre la prédiction dans la table prediction_logs en utilisant
-    la fonction CAST pour éviter les erreurs de syntaxe avec les paramètres.
-    """
+    def _json_safe_recursive(obj: Any) -> Any:
+        if isinstance(obj, dict):
+            return {k: _json_safe_recursive(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [_json_safe_recursive(item) for item in obj]
+        elif isinstance(obj, float):
+            if math.isnan(obj) or math.isinf(obj):
+                return None
+            return obj
+        elif hasattr(obj, 'item'):
+            val = obj.item()
+            if isinstance(val, float) and (math.isnan(val) or math.isinf(val)):
+                return None
+            return val
+        return obj
+
     try:
+        clean_input = _json_safe_recursive(input_data)
+        input_json_str = json.dumps(clean_input, default=str)
+
         with engine.connect() as conn:
-            # Utilisation de CAST(:param AS jsonb) pour éviter l'ambiguïté du double ":"
             query = text("""
                 INSERT INTO prediction_logs (target, input_data, prediction, uncertainty_std, user_id)
                 VALUES (:target, CAST(:input_data AS jsonb), :prediction, :uncertainty_std, :user_id)
             """)
-
-            # On transforme le dictionnaire en string JSON
-            input_json_str = json.dumps(input_data)
-
             conn.execute(query, {
                 "target": target,
                 "input_data": input_json_str,
@@ -186,11 +197,9 @@ def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: fl
                 "user_id": user_id
             })
             conn.commit()
-            logger.info(f"💾 Prédiction logguée avec succès pour la cible: {target}")
-
+            logger.info(f"💾 Prédiction loguée — cible: {target}, préd: {prediction}")
     except Exception as e:
-        # On log l'erreur mais on ne lève pas d'exception pour ne pas bloquer l'API
-        logger.error(f"❌ ERREUR CRITIQUE lors du log de la prédiction : {e}")
+        logger.error(f"❌ Erreur log prédiction : {e}")
 
 # CONFIGURATION DU ROUTER ---
 router = APIRouter()
@@ -443,41 +452,65 @@ async def predict_all(
 
                 print(f"✅ Typage par liste sauveée terminé pour {target}")
 
-            # 4. Prédiction de base
-            prediction = float(MODELS[target].predict(X)[0])
+            # 4. Prédiction de base (en espace LOG)
+            prediction_log = float(MODELS[target].predict(X)[0])
 
-            # 5. Calcul de l'incertitude
+            # 5. Calcul de l'incertitude (en espace LOG)
             regressor = MODELS[target].named_steps['regressor']
             X_trans = MODELS[target].named_steps['preprocessor'].transform(X)
-            per_tree   = np.array(
+            per_tree = np.array(
                 [t.predict(X_trans) for t in regressor.estimators_]
             ).flatten().astype(float)
 
-            std_dev = float(np.std(per_tree))
-            conf_interval = {
-                "min": float(prediction - 1.96 * std_dev),
-                "max": float(prediction + 1.96 * std_dev),
-            }
+            std_dev_log = float(np.std(per_tree))
 
-            # 6. Stockage du résultat
+            # 6. CONVERSION EN VALEUR RÉELLE (C'EST ÇA QUI MANQUAIT)
+            p_log_clipped = np.clip(prediction_log, -700, 700)
+            prediction_real = float(np.expm1(prediction_log))
+
+            # Bornes en espace LOG, puis conversion en réel
+            lower_log = prediction_log - 1.96 * std_dev_log
+            upper_log = prediction_log + 1.96 * std_dev_log
+
+            lower_log_clipped = np.clip(lower_log, -700, 700)
+            upper_log_clipped = np.clip(upper_log, -700, 700)
+
+            lower_real = max(0.0, float(np.expm1(lower_log)))
+            upper_real = float(np.expm1(upper_log))
+
+            # Sécurité anti-overflow
+            if math.isinf(upper_real): upper_real = 1e15
+            if math.isinf(lower_real): lower_real = 0.0
+
+            # Écart-type "réel" (distance entre +1 sigma et la moyenne)
+            try:
+                upper_sigma_log = np.clip(prediction_log + std_dev_log, -700, 700)
+                std_dev_real = float(np.expm1(upper_sigma_log) - np.expm1(p_log_clipped))
+                if std_dev_real < 0: std_dev_real = 0.0
+            except Exception:
+                std_dev_real = 0.0
+
+            # 7. Stockage du résultat (MAINTENANT EN VALEURS RÉELLES)
             results[target] = SinglePrediction(
                 target=target,
-                prediction=float(prediction),
+                prediction=round(prediction_real, 2),
                 unit=UNIT_MAP.get(target, ""),
-                uncertainty_std=std_dev,
-                confidence_interval_95=conf_interval
+                uncertainty_std=round(std_dev_real, 2),
+                confidence_interval_95={
+                    "min": round(lower_real, 2),
+                    "max": round(upper_real, 2)
+                }
             )
 
-            # 7. Log en tâche de fond
+            # 8. Log en tâche de fond
             background_tasks.add_task(
                 log_prediction_to_db,
                 target=target,
                 input_data=data.model_dump(),
-                prediction=float(prediction),
-                std_dev=float(std_dev),
+                prediction=prediction_real,
+                std_dev=std_dev_real,
                 user_id=current_user.id
             )
-
         except Exception as e:
             logger.error(f"Erreur sur la cible {target}: {e}", exc_info=True)
             continue
