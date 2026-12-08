@@ -53,6 +53,9 @@ def train_and_save(target: str):
         X, y, preprocessor, numeric_features, categorical_features = create_features(
             df, target=target
         )
+        # On entraîne le modèle sur le log de la cible pour stabiliser les prédictions
+        y = np.log1p(y)
+
         # 2. Sauvegarder colonnes + TYPES
         os.makedirs(MODEL_DIR, exist_ok=True)
 
