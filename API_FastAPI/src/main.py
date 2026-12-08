@@ -276,41 +276,44 @@ async def run_prediction_pipeline(
         regressor = MODELS[target].named_steps['regressor']
         X_trans = MODELS[target].named_steps['preprocessor'].transform(X)
 
-        per_tree_real = np.expm1(
-            np.array([t.predict(X_trans) for t in regressor.estimators_])
-        )
-        std_devs = np.std(per_tree_real, axis=0)
+        # Chaque arbre prédit en LOG SPACE
+        per_tree_log = np.array([t.predict(X_trans) for t in regressor.estimators_])
+
+        # Écart-type en LOG SPACE (petits nombres, ex: 0.3 à 1.5)
+        std_devs_log = np.std(per_tree_log, axis=0)
+
+        # Prédiction centrale en réel
         predictions_real = np.expm1(predictions_log)
 
         results = []
         for i in range(len(X)):
             pred = float(predictions_real[i])
-            std_dev = float(std_devs[i])
 
-            # Calcul des bornes
-            # On utilise un try/except ou un clip pour éviter l'Infini
-            try:
-                lower_val = np.expm1(predictions_log[i] - 1.96 * float(np.std(per_tree_real[:, i])))
-                upper_val = np.expm1(predictions_log[i] + 1.96 * float(np.std(per_tree_real[:, i])))
-            except OverflowError:
-                lower_val = 0.0
-                upper_val = 1e15  # Une valeur très grande mais finie
+            # Borne inférieure en LOG SPACE
+            lower_log = predictions_log[i] - 1.96 * std_devs_log[i]
+            # Borne supérieure en LOG SPACE
+            upper_log = predictions_log[i] + 1.96 * std_devs_log[i]
 
-            # Sécurité supplémentaire contre l'Infini qui casse le JSON
-            if math.isinf(lower_val): lower_val = 0.0
+            # Conversion en RÉEL (avec sécurité)
+            lower_val = max(0.0, float(np.expm1(lower_log)))
+            upper_val = float(np.expm1(upper_log))
+
+            # Sécurité anti-overflow
             if math.isinf(upper_val): upper_val = 1e15
+            if math.isinf(lower_val): lower_val = 0.0
 
-            conf_interval = {
-                "min": max(0.0, float(lower_val)),
-                "max": float(upper_val),
-            }
+            # Écart-type affiché en RÉEL (pour que l'utilisateur comprenne)
+            std_dev_real = float(np.expm1(predictions_log[i] + std_devs_log[i]) - np.expm1(predictions_log[i]))
 
             results.append(SinglePrediction(
                 target=target,
                 prediction=round(pred, 2),
                 unit=UNIT_MAP.get(target, ""),
-                uncertainty_std=round(std_dev, 2),
-                confidence_interval_95=conf_interval
+                uncertainty_std=round(std_dev_real, 2),
+                confidence_interval_95={
+                    "min": round(lower_val, 2),
+                    "max": round(upper_val, 2)
+                }
             ))
         return results
 
