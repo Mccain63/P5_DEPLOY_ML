@@ -151,7 +151,12 @@ def create_features(df, target=None, impact_codes=None, usage_columns_to_align=N
         'state',
         'zip_code',
         'tax_parcel_id',
-        'list_of_all_property_use_types'
+        'data_year',
+        'primary_property_type',
+        'property_gfa_total',
+        'largest_property_use_type',
+        'second_largest_property_use_type',
+        'third_largest_property_use_type'
     ]
     for col in df.columns:
         if '_gfa' in col and col not in ['property_gfa_total', 'property_gfa_parking', 'property_gfa_buildings']:
