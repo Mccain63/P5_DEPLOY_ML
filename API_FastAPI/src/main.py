@@ -465,12 +465,15 @@ async def predict_all(
             std_dev_log = float(np.std(per_tree))
 
             # 6. CONVERSION EN VALEUR RÉELLE (C'EST ÇA QUI MANQUAIT)
-
+            p_log_clipped = np.clip(prediction_log, -700, 700)
             prediction_real = float(np.expm1(prediction_log))
 
             # Bornes en espace LOG, puis conversion en réel
             lower_log = prediction_log - 1.96 * std_dev_log
             upper_log = prediction_log + 1.96 * std_dev_log
+
+            lower_log_clipped = np.clip(lower_log, -700, 700)
+            upper_log_clipped = np.clip(upper_log, -700, 700)
 
             lower_real = max(0.0, float(np.expm1(lower_log)))
             upper_real = float(np.expm1(upper_log))
@@ -480,7 +483,12 @@ async def predict_all(
             if math.isinf(lower_real): lower_real = 0.0
 
             # Écart-type "réel" (distance entre +1 sigma et la moyenne)
-            std_dev_real = float(np.expm1(prediction_log + std_dev_log) - np.expm1(prediction_log))
+            try:
+                upper_sigma_log = np.clip(prediction_log + std_dev_log, -700, 700)
+                std_dev_real = float(np.expm1(upper_sigma_log) - np.expm1(p_log_clipped))
+                if std_dev_real < 0: std_dev_real = 0.0
+            except Exception:
+                std_dev_real = 0.0
 
             # 7. Stockage du résultat (MAINTENANT EN VALEURS RÉELLES)
             results[target] = SinglePrediction(

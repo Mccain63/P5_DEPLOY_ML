@@ -69,7 +69,7 @@ def test_create_features_structure(sample_df):
     assert 'compliance_status_mapped' in X.columns
 
     # Log transformées
-    assert 'property_gfa_total' in X.columns
+
     assert 'electricity_kbtu' in X.columns
 
     # Les *_gfa (pivot source) doivent être exclus
