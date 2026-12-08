@@ -30,14 +30,14 @@ engine = get_db_engine()
 # HYPERPARAMÈTRES GridSearchCV
 
 BEST_RF_PARAMS = {
-    'n_estimators': 200,          # Augmenté pour la stabilité
-    'max_depth': 20,              # Évite le surapprentissage (overfitting)
-    'min_samples_split': 5,       # Plus élevé pour généraliser
-    'min_samples_leaf': 2,        # Évite de créer des feuilles trop spécifiques
-    'max_features': 'sqrt',       # Réduit la corrélation entre les arbres
+    'n_estimators': 300,
+    'max_depth': 30,
+    'min_samples_split': 2,
+    'min_samples_leaf': 1,
+    'max_features': 'sqrt',
     'bootstrap': True,
     'random_state': 42,
-    'n_jobs': -1                  # Utilise tous les processeurs pour aller plus vite
+    'n_jobs': -1
 }
 
 def train_and_save(target: str):
