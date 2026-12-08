@@ -11,6 +11,25 @@ def create_features(df, target=None, impact_codes=None, usage_columns_to_align=N
     df = df.copy()
     df.columns = df.columns.str.strip().str.lower()
 
+    # --- 0. RECONSTRUCTION DE SÉCURITÉ (IMPORTANT POUR L'API) ---
+    # Si la colonne d'usage global est vide/null, on la reconstruit à partir des 3 largest types
+    use_cols = ['largest_property_use_type', 'second_largest_property_use_type', 'third_largest_property_use_type']
+
+    def _reconstruct_usage(row):
+        parts = []
+        for col in use_cols:
+            val = row.get(col)
+            if pd.notna(val) and str(val).strip().lower() not in ['', 'nan', 'none', 'null', 'unknown']:
+                parts.append(str(val).strip())
+        # On retourne la chaîne concaténée ou "unknown" si vraiment vide
+        return ", ".join(parts) if parts else "unknown"
+
+    # On vérifie si on doit reconstruire (si la colonne est absente ou remplie de nulls)
+    if 'list_of_all_property_use_types' not in df.columns or \
+            df['list_of_all_property_use_types'].isna().all() or \
+            (df['list_of_all_property_use_types'].astype(str).str.lower() == 'none').all():
+        df['list_of_all_property_use_types'] = df.apply(_reconstruct_usage, axis=1)
+
     # --- 1. NETTOYAGE DE LA CIBLE (CRUCIAL) ---
     # Si une cible est fournie, on force sa conversion en numérique.
     # Les valeurs comme 'Unknown' deviendront NaN.
@@ -131,7 +150,8 @@ def create_features(df, target=None, impact_codes=None, usage_columns_to_align=N
         'city',
         'state',
         'zip_code',
-        'tax_parcel_id'
+        'tax_parcel_id',
+        'list_of_all_property_use_types'
     ]
     for col in df.columns:
         if '_gfa' in col and col not in ['property_gfa_total', 'property_gfa_parking', 'property_gfa_buildings']:

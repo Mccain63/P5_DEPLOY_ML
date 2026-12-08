@@ -231,29 +231,6 @@ async def run_prediction_pipeline(
         return []
 
     try:
-        # ---------- 0. RECONSTRUCTION DES FEATURES MANQUANTES ----------
-        # On s'assure que 'list_of_all_property_use_types' est bien construit
-        # avant de passer au feature engineering
-        if 'largest_property_use_type' in input_df.columns:
-            use_cols = [
-                'largest_property_use_type',
-                'second_largest_property_use_type',
-                'third_largest_property_use_type'
-            ]
-            # On ne garde que les colonnes qui existent réellement dans le DF
-            existing_use_cols = [c for c in use_cols if c in input_df.columns]
-
-            def _build_usage_string(row):
-                parts = []
-                for col in existing_use_cols:
-                    val = row[col]
-                    # On vérifie que la valeur n'est pas nulle, NaN ou vide
-                    if pd.notna(val) and str(val).strip().lower() not in ['', 'nan', 'none', 'null']:
-                        parts.append(str(val).strip())
-                return ', '.join(parts) if parts else "unknown"
-
-            input_df['list_of_all_property_use_types'] = input_df.apply(_build_usage_string, axis=1)
-
         # ---------- 1. Feature Engineering ----------
         X, _, _, _, _ = create_features(
             input_df,
@@ -551,7 +528,7 @@ async def predict_all(
         preds = await run_prediction_pipeline(input_df, target)
         if not preds:
             continue
-        
+
         # Since BuildingPredictionInput is for a single building, we take the first result
         prediction_obj = preds[0]
         results[target] = prediction_obj
@@ -578,7 +555,7 @@ async def predict_csv(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Lit un fichier CSV, effectue les prédictions pour chaque ligne, 
+    Lit un fichier CSV, effectue les prédictions pour chaque ligne,
     et retourne les résultats.
     """
     try:
@@ -601,12 +578,12 @@ async def predict_csv(
             row_dict = df.iloc[i].to_dict()
             # Convert numpy types to python types for JSON serialization
             row_dict = {k: (v.item() if hasattr(v, 'item') else v) for k, v in row_dict.items()}
-            
+
             row_preds = {}
             for target, preds in target_results.items():
                 if i < len(preds):
                     row_preds[target] = preds[i].model_dump()
-            
+
             final_results.append({
                 "input_data": row_dict,
                 "predictions": row_preds
@@ -616,7 +593,7 @@ async def predict_csv(
         for i in range(len(df)):
             row_dict = df.iloc[i].to_dict()
             row_dict = {k: (v.item() if hasattr(v, 'item') else v) for k, v in row_dict.items()}
-            
+
             for target, preds in target_results.items():
                 if i < len(preds):
                     pred_obj = preds[i]
