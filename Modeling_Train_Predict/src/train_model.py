@@ -53,6 +53,7 @@ def train_and_save(target: str):
         X, y, preprocessor, numeric_features, categorical_features = create_features(
             df, target=target
         )
+
         # 2. Sauvegarder colonnes + TYPES
         os.makedirs(MODEL_DIR, exist_ok=True)
 
