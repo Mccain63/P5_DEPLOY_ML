@@ -4,12 +4,16 @@ import os
 import shutil
 import tempfile
 import traceback
+import math
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
 import joblib
 import numpy as np
 import pandas as pd
+
+import io
+
 
 from fastapi import (
     APIRouter, BackgroundTasks, FastAPI, File,
@@ -167,7 +171,34 @@ def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: fl
     Enregistre la prédiction dans la table prediction_logs en utilisant
     la fonction CAST pour éviter les erreurs de syntaxe avec les paramètres.
     """
+    import math
+
+    def _json_safe_recursive(obj: Any) -> Any:
+        """Nettoyage récursif pour transformer NaN/Inf en None (null en JSON)."""
+        if isinstance(obj, dict):
+            return {k: _json_safe_recursive(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [_json_safe_recursive(item) for item in obj]
+        elif isinstance(obj, float):
+            if math.isnan(obj) or math.isinf(obj):
+                return None  # Sera converti en 'null' par json.dumps
+            return obj
+        elif hasattr(obj, 'item'):  # Gestion des types numpy (float64, etc.)
+            val = obj.item()
+            if isinstance(val, float) and (math.isnan(val) or math.isinf(val)):
+                return None
+            return val
+        return obj
+
     try:
+        # 1. Nettoyage profond de la structure de données
+        clean_input = _json_safe_recursive(input_data)
+
+        # 2. Sérialisation en chaîne de caractères JSON
+        # 'default=str' permet de gérer les objets complexes (dates, etc.)
+        # On utilise 'clean_input' (la version propre)
+        input_json_str = json.dumps(clean_input, default=str)
+
         with engine.connect() as conn:
             # Utilisation de CAST(:param AS jsonb) pour éviter l'ambiguïté du double ":"
             query = text("""
@@ -175,22 +206,140 @@ def log_prediction_to_db(target: str, input_data: dict[str, Any], prediction: fl
                 VALUES (:target, CAST(:input_data AS jsonb), :prediction, :uncertainty_std, :user_id)
             """)
 
-            # On transforme le dictionnaire en string JSON
-            input_json_str = json.dumps(input_data)
+            # ⚠️ LA LIGNE ERRONÉE "input_json_str = json.dumps(input_data)" A ÉTÉ SUPPRIMÉE ICI ⚠️
 
             conn.execute(query, {
                 "target": target,
-                "input_data": input_json_str,
+                "input_data": input_json_str, # On utilise la version propre créée à l'étape 2
                 "prediction": prediction,
                 "uncertainty_std": std_dev,
                 "user_id": user_id
             })
             conn.commit()
-            logger.info(f"💾 Prédiction logguée avec succès pour la cible: {target}")
+            logger.info(f"💾 Prédiction loguée — cible: {target}, préd: {prediction}")
 
     except Exception as e:
         # On log l'erreur mais on ne lève pas d'exception pour ne pas bloquer l'API
         logger.error(f"❌ ERREUR CRITIQUE lors du log de la prédiction : {e}")
+
+
+async def run_prediction_pipeline(
+        input_df: pd.DataFrame,
+        target: str
+) -> list[SinglePrediction]:
+    if MODELS.get(target) is None:
+        return []
+
+    try:
+        # ---------- 0. RECONSTRUCTION DES FEATURES MANQUANTES ----------
+        # On s'assure que 'list_of_all_property_use_types' est bien construit
+        # avant de passer au feature engineering
+        if 'largest_property_use_type' in input_df.columns:
+            use_cols = [
+                'largest_property_use_type',
+                'second_largest_property_use_type',
+                'third_largest_property_use_type'
+            ]
+            # On ne garde que les colonnes qui existent réellement dans le DF
+            existing_use_cols = [c for c in use_cols if c in input_df.columns]
+
+            def _build_usage_string(row):
+                parts = []
+                for col in existing_use_cols:
+                    val = row[col]
+                    # On vérifie que la valeur n'est pas nulle, NaN ou vide
+                    if pd.notna(val) and str(val).strip().lower() not in ['', 'nan', 'none', 'null']:
+                        parts.append(str(val).strip())
+                return ', '.join(parts) if parts else "unknown"
+
+            input_df['list_of_all_property_use_types'] = input_df.apply(_build_usage_string, axis=1)
+
+        # ---------- 1. Feature Engineering ----------
+        X, _, _, _, _ = create_features(
+            input_df,
+            target=target,
+            usage_columns_to_align=None,
+        )
+
+        # ---------- 2. Reindexation ----------
+        feature_cols_path = os.path.join(MODEL_DIR, f"feature_cols_{target}.joblib")
+        col_types_path = os.path.join(MODEL_DIR, f"col_types_{target}.joblib")
+
+        if os.path.exists(feature_cols_path):
+            expected_cols = joblib.load(feature_cols_path)
+            X = X.reindex(columns=expected_cols)
+
+        # ---------- 3. Typage ----------
+        if os.path.exists(col_types_path):
+            col_types = joblib.load(col_types_path)
+            numeric_cols = col_types["numeric_features"]
+            categorical_cols = col_types["categorical_features"]
+
+            for col in numeric_cols:
+                if col in X.columns:
+                    X[col] = pd.to_numeric(X[col], errors="coerce").fillna(0.0)
+
+            for col in categorical_cols:
+                if col in X.columns:
+                    X[col] = (
+                        X[col]
+                        .astype(str)
+                        .str.strip()
+                        .str.lower()
+                        .replace({"nan": "unknown", "none": "unknown",
+                                  "NaN": "unknown", "None": "unknown",
+                                  "": "unknown"})
+                        .fillna("unknown")
+                    )
+
+        # ---------- 4. Prediction ----------
+        predictions_log = MODELS[target].predict(X)
+
+        # ---------- 5. Uncertainty ----------
+        regressor = MODELS[target].named_steps['regressor']
+        X_trans = MODELS[target].named_steps['preprocessor'].transform(X)
+
+        per_tree_real = np.expm1(
+            np.array([t.predict(X_trans) for t in regressor.estimators_])
+        )
+        std_devs = np.std(per_tree_real, axis=0)
+        predictions_real = np.expm1(predictions_log)
+
+        results = []
+        for i in range(len(X)):
+            pred = float(predictions_real[i])
+            std_dev = float(std_devs[i])
+
+            # Calcul des bornes
+            # On utilise un try/except ou un clip pour éviter l'Infini
+            try:
+                lower_val = np.expm1(predictions_log[i] - 1.96 * float(np.std(per_tree_real[:, i])))
+                upper_val = np.expm1(predictions_log[i] + 1.96 * float(np.std(per_tree_real[:, i])))
+            except OverflowError:
+                lower_val = 0.0
+                upper_val = 1e15  # Une valeur très grande mais finie
+
+            # Sécurité supplémentaire contre l'Infini qui casse le JSON
+            if math.isinf(lower_val): lower_val = 0.0
+            if math.isinf(upper_val): upper_val = 1e15
+
+            conf_interval = {
+                "min": max(0.0, float(lower_val)),
+                "max": float(upper_val),
+            }
+
+            results.append(SinglePrediction(
+                target=target,
+                prediction=round(pred, 2),
+                unit=UNIT_MAP.get(target, ""),
+                uncertainty_std=round(std_dev, 2),
+                confidence_interval_95=conf_interval
+            ))
+        return results
+
+    except Exception as e:
+        logger.error(f"Erreur lors du pipeline de prédiction pour {target}: {e}", exc_info=True)
+        return []
 
 # CONFIGURATION DU ROUTER ---
 router = APIRouter()
@@ -398,94 +547,94 @@ async def predict_all(
         if MODELS[target] is None:
             continue
 
-        try:
-            # ---------- 1. Feature Engineering (types déjà corrects) ----------
-            X, _, _, _, _ = create_features(
-                input_df,
-                target=target,
-                usage_columns_to_align=None,
-            )
-
-            # ---------- 2. Reindexation sur les colonnes de l'entraînement ----------
-            feature_cols_path = os.path.join(
-                MODEL_DIR, f"feature_cols_{target}.joblib"
-            )
-            col_types_path = os.path.join(
-                MODEL_DIR, f"col_types_{target}.joblib"
-            )
-
-            if os.path.exists(feature_cols_path):
-                expected_cols = joblib.load(feature_cols_path)
-                X = X.reindex(columns=expected_cols)
-
-            # ---------- 3. Typage PAR LA LISTE SAUVÉEE (plus de mots-clés) ----------
-            if os.path.exists(col_types_path):
-                col_types = joblib.load(col_types_path)
-                numeric_cols = col_types["numeric_features"]
-                categorical_cols = col_types["categorical_features"]
-
-                for col in numeric_cols:
-                    if col in X.columns:
-                        X[col] = pd.to_numeric(X[col], errors="coerce").fillna(0.0)
-
-                for col in categorical_cols:
-                    if col in X.columns:
-                        X[col] = (
-                            X[col]
-                            .astype(str)
-                            .str.strip()
-                            .str.lower()
-                            .replace({"nan": "unknown", "none": "unknown",
-                                      "NaN": "unknown", "None": "unknown",
-                                      "": "unknown"})
-                            .fillna("unknown")
-                        )
-
-                print(f"✅ Typage par liste sauveée terminé pour {target}")
-
-            # 4. Prédiction de base
-            prediction = float(MODELS[target].predict(X)[0])
-
-            # 5. Calcul de l'incertitude
-            regressor = MODELS[target].named_steps['regressor']
-            X_trans = MODELS[target].named_steps['preprocessor'].transform(X)
-            per_tree   = np.array(
-                [t.predict(X_trans) for t in regressor.estimators_]
-            ).flatten().astype(float)
-
-            std_dev = float(np.std(per_tree))
-            conf_interval = {
-                "min": float(prediction - 1.96 * std_dev),
-                "max": float(prediction + 1.96 * std_dev),
-            }
-
-            # 6. Stockage du résultat
-            results[target] = SinglePrediction(
-                target=target,
-                prediction=float(prediction),
-                unit=UNIT_MAP.get(target, ""),
-                uncertainty_std=std_dev,
-                confidence_interval_95=conf_interval
-            )
-
-            # 7. Log en tâche de fond
-            background_tasks.add_task(
-                log_prediction_to_db,
-                target=target,
-                input_data=data.model_dump(),
-                prediction=float(prediction),
-                std_dev=float(std_dev),
-                user_id=current_user.id
-            )
-
-        except Exception as e:
-            logger.error(f"Erreur sur la cible {target}: {e}", exc_info=True)
+        # Use the centralized pipeline
+        preds = await run_prediction_pipeline(input_df, target)
+        if not preds:
             continue
+        
+        # Since BuildingPredictionInput is for a single building, we take the first result
+        prediction_obj = preds[0]
+        results[target] = prediction_obj
+
+        # Log in background
+        background_tasks.add_task(
+            log_prediction_to_db,
+            target=target,
+            input_data=data.model_dump(),
+            prediction=prediction_obj.prediction,
+            std_dev=prediction_obj.uncertainty_std,
+            user_id=current_user.id
+        )
 
     if not results:
         raise HTTPException(status_code=503, detail="Aucun modèle disponible pour la prédiction.")
 
     return DoublePredictionResponse(predictions=results)
+
+@router.post("/predict-csv", response_model=list[dict[str, Any]])
+async def predict_csv(
+    file: UploadFile,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Lit un fichier CSV, effectue les prédictions pour chaque ligne, 
+    et retourne les résultats.
+    """
+    try:
+        # 1. Lire le CSV
+        contents = await file.read()
+        df = pd.read_csv(io.BytesIO(contents))
+
+        if df.empty:
+            raise HTTPException(status_code=400, detail="Le fichier CSV est vide.")
+
+        # 2. Effectuer les prédictions pour chaque cible sur tout le DF d'un coup
+        target_results = {}
+        for target in MODELS:
+            if MODELS[target] is not None:
+                target_results[target] = await run_prediction_pipeline(df, target)
+
+        # 3. Formater la réponse pour inclure les résultats par ligne
+        final_results = []
+        for i in range(len(df)):
+            row_dict = df.iloc[i].to_dict()
+            # Convert numpy types to python types for JSON serialization
+            row_dict = {k: (v.item() if hasattr(v, 'item') else v) for k, v in row_dict.items()}
+            
+            row_preds = {}
+            for target, preds in target_results.items():
+                if i < len(preds):
+                    row_preds[target] = preds[i].model_dump()
+            
+            final_results.append({
+                "input_data": row_dict,
+                "predictions": row_preds
+            })
+
+        # 4. Loguer les prédictions en arrière-plan
+        for i in range(len(df)):
+            row_dict = df.iloc[i].to_dict()
+            row_dict = {k: (v.item() if hasattr(v, 'item') else v) for k, v in row_dict.items()}
+            
+            for target, preds in target_results.items():
+                if i < len(preds):
+                    pred_obj = preds[i]
+                    background_tasks.add_task(
+                        log_prediction_to_db,
+                        target=target,
+                        input_data=row_dict,
+                        prediction=pred_obj.prediction,
+                        std_dev=pred_obj.uncertainty_std,
+                        user_id=current_user.id
+                    )
+
+        return final_results
+
+    except Exception as e:
+        logger.exception(f"Erreur lors de la prédiction CSV : {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @router.post(
     "/upload-csv/",
@@ -522,26 +671,30 @@ async def upload_csv(
         async def process_and_clean(path, filename, t_name, sch):
             try:
                 # 1. Charger le CSV dans la table SQL (donnees_batiment)
-                process_csv_with_schema(path, filename, t_name, sch)
+                success = process_csv_with_schema(path, filename, t_name, sch)
 
-                # 2. Si la table est donnees_batiment, lancer le nettoyage vers consobat_cleaned
-                if t_name == "donnees_batiment":
-                    logger.info("🚀 Lancement du nettoyage automatique vers consobat_cleaned...")
-                    run_pipeline(t_name, CLEANED_TABLE)
+                # 2. Si la table est donnees_batiment ET qu'il y a des données → nettoyage
+                if t_name == "donnees_batiment" and success:
+                    with engine.connect() as conn:
+                        row_count = conn.execute(
+                            text("SELECT COUNT(*) FROM donnees_batiment")
+                        ).scalar()
+                    if row_count and row_count > 0:
+                        logger.info(f"🚀 Lancement du nettoyage ({row_count} lignes)...")
+                        run_pipeline(t_name, CLEANED_TABLE)
+                    else:
+                        raise ValueError("Table vide après import — pipeline annulé.")
+                elif t_name == "donnees_batiment" and not success:
+                    raise ValueError("Import CSV a échoué — pipeline annulé.")
 
             except Exception as e:
-                # On récupère la trace complète de l'erreur (le "stacktrace")
                 error_traceback = traceback.format_exc()
-
-                # On log l'erreur en base de données pour qu'elle soit visible dans Swagger
                 log_error_to_db(
                     task_name="process_and_clean",
                     error_msg=str(e),
                     traceback_str=error_traceback,
                     target_table=t_name
                 )
-
-                # On log aussi dans la console pour le développeur
                 logger.error(f"❌ Erreur critique en tâche de fond : {e}\n{error_traceback}")
 
         # Appel de la tâche de fond

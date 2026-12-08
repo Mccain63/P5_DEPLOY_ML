@@ -14,7 +14,8 @@ dependencies = [
     "pydantic",
     "python-dotenv",
     "psycopg[binary]",
-    "python-multipart"
+    "python-multipart",
+    "pandas-stubs~=3.1.1",
 ]
 
 [build-system]

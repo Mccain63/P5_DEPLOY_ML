@@ -85,9 +85,7 @@ def extract_data(table_name):
 
 
 def clean_data(df, engine):
-    """
-    Étape 2 : Transformation (Nettoyage).
-    """
+    """Étape 2 : Transformation (Nettoyage)."""
     print("--- [2/3] Début du nettoyage des données ---")
     df_cleaned = df.copy()
 
@@ -97,88 +95,117 @@ def clean_data(df, engine):
         df_cleaned[col] = df_cleaned[col].astype(str).str.strip().str.lower()
 
     try:
-        # --- A. FILTRAGE DES BÂTIMENTS (Non-résidentiels + Écoles/Campus) ---
-        non_resid = df_cleaned.loc[
-            df_cleaned['building_type'].str.contains('nonresidential', case=False, na=False)].reset_index(drop=True)
-        resid = df_cleaned.loc[
-            ~df_cleaned['building_type'].str.contains('nonresidential', case=False, na=False)].reset_index(drop=True)
-        sps_campus = resid.loc[
-            resid['building_type'].str.contains('sps-district k-12|campus', case=False, na=False)].reset_index(
-            drop=True)
-        df_cleaned = pd.concat([non_resid, sps_campus], axis=0).reset_index(drop=True)
+        # --- A. FILTRAGE DES BÂTIMENTS ---
+        if 'building_type' in df_cleaned.columns:
+            non_resid = df_cleaned.loc[
+                df_cleaned['building_type'].str.contains('nonresidential', case=False, na=False)
+            ].reset_index(drop=True)
+            resid = df_cleaned.loc[
+                ~df_cleaned['building_type'].str.contains('nonresidential', case=False, na=False)
+            ].reset_index(drop=True)
+            sps_campus = resid.loc[
+                resid['building_type'].str.contains('sps-district k-12|campus', case=False, na=False)
+            ].reset_index(drop=True)
+            df_cleaned = pd.concat([non_resid, sps_campus], axis=0).reset_index(drop=True)
+        else:
+            print("⚠️ Colonne 'building_type' absente — filtrage ignoré.")
 
         # --- B. CALCUL DE L'USAGE (Mono vs Multi-usage) ---
-        df_cleaned['mono_multi_usage'] = df_cleaned['list_of_all_property_use_types'].str.count(',') + 1
+        #     Si 'list_of_all_property_use_types' est absent, on le reconstruit
+        #     en concaténant les 3 colonnes d'usage (filtrant "NA" / vides).
+        if 'list_of_all_property_use_types' in df_cleaned.columns:
+            pass  # déjà présent (CSV ancien)
+        else:
+            print("ℹ️  'list_of_all_property_use_types' absent → reconstruction depuis les colonnes d'usage.")
+            _use_cols = [
+                'largest_property_use_type',
+                'second_largest_property_use_type',
+                'third_largest_property_use_type',
+            ]
+            _use_cols = [c for c in _use_cols if c in df_cleaned.columns]
 
-        # --- C. CORRECTIONS MANUELLES DES DONNÉES (D'après votre notebook) ---
-        # Les corrections s'appliquent uniquement pour l'année 2016
+            if _use_cols:
+                def _build_use_list(row):
+                    parts = []
+                    for c in _use_cols:
+                        v = row.get(c)
+                        if v is None or (isinstance(v, float) and pd.isna(v)):
+                            continue
+                        v = str(v).strip()
+                        if v.lower() in ('', 'na', 'nan', 'none', 'null'):
+                            continue
+                        parts.append(v)
+                    return ', '.join(parts) if parts else ''
+
+                df_cleaned['list_of_all_property_use_types'] = df_cleaned.apply(_build_use_list, axis=1)
+            else:
+                print("⚠️ Aucune colonne d'usage trouvée — 'list_of_all_property_use_types' = ''")
+                df_cleaned['list_of_all_property_use_types'] = ''
+
+        # Calcul mono / multi
+        df_cleaned['mono_multi_usage'] = (
+            df_cleaned['list_of_all_property_use_types'].str.count(',') + 1
+        ).fillna(1).astype(int)
+
+        # --- C. CORRECTIONS MANUELLES (2016) ---
         if 'data_year' in df_cleaned.columns:
-            df_cleaned['data_year'] = pd.to_numeric(
-                df_cleaned['data_year'], errors='coerce'
-            )
-            mask_2016 = (df_cleaned['data_year'] == 2016)
+            df_cleaned['data_year'] = pd.to_numeric(df_cleaned['data_year'], errors='coerce')
+            mask_2016 = (df_cleaned['data_year'] == 2016).fillna(False)
         else:
             mask_2016 = pd.Series(False, index=df_cleaned.index)
 
-        # Correction ID 21611 (Nombre d'étages)
-        df_cleaned.loc[mask_2016 & (df_cleaned['ose_building_id'] == 21611), 'number_of_floors'] = 1
+        # Corrections ID 21611
+        if 'number_of_floors' in df_cleaned.columns and 'ose_building_id' in df_cleaned.columns:
+            df_cleaned.loc[mask_2016 & (df_cleaned['ose_building_id'] == 21611), 'number_of_floors'] = 1
 
-        # Corrections pour les ID avec données manquantes (773, 26532)
-        # ID 773
-        mask_773 = mask_2016 & (df_cleaned['ose_building_id'] == 773)
-        df_cleaned.loc[mask_773, 'list_of_all_property_use_types'] = 'office'
-        df_cleaned.loc[mask_773, 'number_of_buildings'] = 1
-        df_cleaned.loc[mask_773, 'largest_property_use_type'] = 'other'
-        df_cleaned.loc[mask_773, 'total_ghg_emissions'] = 0
-        df_cleaned.loc[mask_773, 'site_eui_wn_kbtu_sf'] = 0
+        # Corrections ID 773 / 26532 (uniquement si les colonnes existent)
+        _optional_fixes = {
+            773: {'list_of_all_property_use_types': 'office', 'number_of_buildings': 1,
+                  'largest_property_use_type': 'other', 'total_ghg_emissions': 0,
+                  'site_eui_wn_kbtu_sf': 0},
+            26532: {'list_of_all_property_use_types': 'office, retail store', 'number_of_buildings': 1,
+                    'largest_property_use_type': 'other', 'total_ghg_emissions': 0,
+                    'site_eui_wn_kbtu_sf': 0},
+        }
+        for bid, fixes in _optional_fixes.items():
+            mask = mask_2016 & (df_cleaned.get('ose_building_id', pd.Series()) == bid)
+            if mask.any():
+                for col, val in fixes.items():
+                    if col in df_cleaned.columns:
+                        df_cleaned.loc[mask, col] = val
 
-        # ID 26532
-        mask_26532 = mask_2016 & (df_cleaned['ose_building_id'] == 26532)
-        df_cleaned.loc[mask_26532, 'list_of_all_property_use_types'] = 'office, retail Store'
-        df_cleaned.loc[mask_26532, 'number_of_buildings'] = 1
-        df_cleaned.loc[mask_26532, 'largest_property_use_type'] = 'other'
-        df_cleaned.loc[mask_26532, 'total_ghg_emissions'] = 0
-        df_cleaned.loc[mask_26532, 'site_eui_wn_kbtu_sf'] = 0
+        # --- D. OUTLIERS & VALEURS NÉGATIVES ---
+        outlier_cols = [c for c in [
+            'number_of_buildings', 'number_of_floors',
+            'natural_gas_kbtu', 'steam_use_kbtu', 'electricity_kbtu'
+        ] if c in df_cleaned.columns]
+        neg_col = 'electricity_kbtu' if 'electricity_kbtu' in df_cleaned.columns else None
 
-        # --- D. SUPPRESSION DES OUTLIERS ET VALEURS NÉGATIVES ---
-        # Colonnes identifiées via le schéma
-        outlier_cols = [
-            'number_of_buildings',
-            'number_of_floors',
-            'natural_gas_kbtu',
-            'steam_use_kbtu',
-            'electricity_kbtu'
-        ]
-        neg_col = 'electricity_kbtu'
+        if outlier_cols or neg_col:
+            df_cleaned = handle_outliers_and_negatives(df_cleaned, outlier_cols, neg_col, engine)
 
-        df_cleaned = handle_outliers_and_negatives(df_cleaned, outlier_cols, neg_col, engine)
-
-        # --- E. SUPPRESSION DES COLONNES INUTILES (Data Leakage & Non-utiles) ---
-        to_remove  = [
+        # --- E. SUPPRESSION DES COLONNES INUTILES ---
+        to_remove = [
             'building_type', 'property_name', 'address', 'zip_code',
             'tax_parcel_id', 'council_district_code',
             'years_energy_star_certified', 'energy_star_score', 'default_data', 'comments',
-            'electricity_kwh', 'natural_gas_therms','city','state'
+            'electricity_kwh', 'natural_gas_therms', 'city', 'state',
         ]
-        # Ajout automatique des colonnes d'intensité (kBtu/sf)
-        cols_intensity = [col for col in df_cleaned.columns if '_kbtu_sf' in col or 'intensity' in col]
-        to_remove  += cols_intensity + ['site_energy_use_kbtu']
+        cols_intensity = [c for c in df_cleaned.columns if '_kbtu_sf' in c or 'intensity' in c]
+        to_remove += cols_intensity + ['site_energy_use_kbtu']
 
         existing_to_remove = [c for c in to_remove if c in df_cleaned.columns]
-
         if existing_to_remove:
             df_cleaned = df_cleaned.drop(columns=existing_to_remove)
-        else:
-            # TRÈS IMPORTANT : Si rien n'est supprimé, on doit quand même
-            # s'assurer que cols_to_drop est défini pour éviter l'erreur NameError plus tard
-            print("⚠️ Aucune des colonnes de la liste 'to_remove' n'a été trouvée dans le DataFrame.")
+        print(f"🗑️  Colonnes supprimées: {existing_to_remove}")
 
     except Exception as e:
         print(f"❌ Erreur lors du nettoyage : {e}")
         raise e
 
-    print("✅ Nettoyage terminé.")
+    print(f"✅ Nettoyage terminé — {len(df_cleaned)} lignes, {len(df_cleaned.columns)} colonnes.")
     return df_cleaned
+
 
 def load_data(df, target_table, engine):
     """Étape 3 : Chargement sécurisé avec Upsert via une table temporaire."""

@@ -1,154 +1,252 @@
-﻿import logging
+import re
 import os
+import random
+import typing
+import logging
 from typing import Any
 
 import pandas as pd
 from sqlalchemy import text
 
-# ==============================================================================
-# 1. CONFIGURATION DE LA CONNEXION (POSTGRESQL)
-# ==============================================================================
 from Load_CSV_to_SQL.src.database import get_db_engine
 
 engine = get_db_engine()
-
-# Configuration du logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
-logger = logging.getLogger(__name__) # <--- Cette ligne est CRUCIALE
+logger = logging.getLogger(__name__)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# MAPPING DES VARIANTES DE NOMS DE COLONNES
+# ──────────────────────────────────────────────────────────────────────────────
+COLUMN_ALIASES = {
+    "PropertyGFABuildings": "PropertyGFABuilding(s)",
+    "BuildingName": "PropertyName",
+}
+
+# ──────────────────────────────────────────────────────────────────────────────
+# NETTOYAGE SÉPARATEURS DE MILLE  ('88,434' → '88434', '16,927.4' → '16927.4')
+# ──────────────────────────────────────────────────────────────────────────────
+_THOUSANDS_RE = re.compile(r'^\s*-?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*$')
+
+
+def strip_thousands(series: pd.Series) -> pd.Series:
+    """
+    Retire les séparateurs de milliers (virgules entre groupes de 3 chiffres).
+    Sûr : ne modifie que les valeurs qui matchent le pattern numérique.
+    """
+    s_str = series.astype(str)
+    mask = s_str.str.match(_THOUSANDS_RE)
+    if not mask.any():
+        return series
+    out = series.copy()
+    out.loc[mask] = s_str.loc[mask].str.replace(",", "", regex=False)
+    return out
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# UTILITAIRES
+# ──────────────────────────────────────────────────────────────────────────────
+def is_numeric_type(tp) -> bool:
+    if tp in (int, float):
+        return True
+    origin = typing.get_origin(tp)
+    if origin is typing.Union or (hasattr(typing, "UnionType") and origin is typing.UnionType):
+        return any(is_numeric_type(a) for a in typing.get_args(tp))
+    return False
+
 
 def sanitize_value(val: Any) -> Any:
-    if pd.isna(val) or str(val).lower() == "nan":
+    if val is None:
         return None
-    if isinstance(val, float) and val.is_integer():
-        return int(val)
-    if isinstance(val, str):
-        val = val.strip()
-        if val.lower() == "nan":
+    if isinstance(val, float):
+        if pd.isna(val) or val != val:
             return None
+        if val.is_integer():
+            return int(val)
+        return val
+    if isinstance(val, str):
+        v = val.strip()
+        if v.lower() in ("", "nan", "na", "none", "null"):
+            return None
+        return v
     return val
 
-def validate_and_collect(records: list[dict[str, Any]], schema_model: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+
+def validate_and_collect(records, schema_model):
     from pydantic import ValidationError
     valid, errors = [], []
-
     for record in records:
         try:
-            # 1. Nettoyage initial des valeurs (NaN -> None, etc.)
-            ultra_clean_record = {k: sanitize_value(v) for k, v in record.items()}
-
-            # 2. On ne normalise plus TOUTES les clés en minuscules ici,
-            # car on veut garder les clés originales (comme "Value") pour que Pydantic
-            # puisse les matcher avec ses alias.
-            # On nettoie juste les espaces autour des clés.
-            clean_record = {str(k).strip(): v for k, v in ultra_clean_record.items()}
-
-            # 3. On laisse Pydantic gérer le mapping (nom du champ OU alias)
-            validated = schema_model.model_validate(clean_record)
+            clean = {str(k).strip(): sanitize_value(v) for k, v in record.items()}
+            validated = schema_model.model_validate(clean)
             valid.append(validated.model_dump())
-
         except ValidationError as ve:
             record["error_detail"] = ve.json()
             errors.append(record)
         except Exception as e:
             record["error_detail"] = str(e)
             errors.append(record)
-
     return valid, errors
 
 
-def process_csv_with_schema(temp_file_path: str, filename: str, table_name: str, schema_model: Any):
+# ──────────────────────────────────────────────────────────────────────────────
+# PIPELINE D'IMPORTATION + SAMPLING 1%
+# ──────────────────────────────────────────────────────────────────────────────
+def process_csv_with_schema(
+    temp_file_path: str,
+    filename: str,
+    table_name: str,
+    schema_model: Any,
+    sampling_rate: float = 0.01,  # ← 1% par défaut
+) -> bool:
+    """
+    - Importe le CSV dans la table PostgreSQL (upsert).
+    - Sauvegarde un échantillon de `sampling_rate` (défaut 1%) dans data/processed/.
+    Retourne True si ≥ 1 ligne insérée, lève Exception sinon.
+    """
+    total_success = 0
+    total_errors = 0
+    staging_table = f"staging_{table_name}"
+    first_chunk = True
+    chunk_size = 5000
+
+    # ✅ FIX #1 : accumulation de toutes les lignes valides pour le sampling
+    all_valid_records: list[dict] = []
+
     try:
-        logger.info(f"🚀 DÉBUT IMPORTATION : {filename} vers {table_name}")
-        chunk_size = 5000
-        total_success, total_errors = 0, 0
+        logger.info(f"🚀 DÉBUT IMPORTATION : {filename} → {table_name}")
 
-        # On crée un nom de table temporaire
-        staging_table = f"staging_{table_name}"
+        # ═══ LECTURE CSV ═══
+        df_raw = pd.read_csv(temp_file_path, low_memory=False)
+        logger.info(f"   📄 CSV lu : {df_raw.shape[0]} lignes × {df_raw.shape[1]} colonnes")
 
-        # On s'assure que la table de staging est propre au départ
-        # On utilise 'replace' ici car c'est une table de travail temporaire
+        if df_raw.empty:
+            raise ValueError("Le fichier CSV est vide (0 ligne de données).")
 
-        # On va accumuler les chunks dans une liste pour tout envoyer d'un coup
-        # OU on les envoie dans la table de staging un par un
+        # ═══ NORMALISATION COLONNES ═══
+        df_raw.columns = [c.strip() for c in df_raw.columns]
+        rename_map = {k: v for k, v in COLUMN_ALIASES.items() if k in df_raw.columns}
+        if rename_map:
+            logger.info(f"   🔄 Rename colonnes: {rename_map}")
+            df_raw = df_raw.rename(columns=rename_map)
 
-        first_chunk = True
+        # ═══ ✅ FIX #3 : NETTOYAGE SÉPARATEURS DE MILLE ═══
+        # Compat pandas ≥ 2.0 (dtype 'str' ET 'object')
+        for col in df_raw.columns:
+            if not pd.api.types.is_numeric_dtype(df_raw[col]) and not pd.api.types.is_bool_dtype(df_raw[col]):
+                df_raw[col] = strip_thousands(df_raw[col])
 
-        for chunk in pd.read_csv(temp_file_path, chunksize=chunk_size, low_memory=False):
-            chunk.columns = [c.strip() for c in chunk.columns]
+        # ═══ VALIDATION PYDANTIC ═══
+        records = df_raw.to_dict("records")
+        valid_records, error_records = validate_and_collect(records, schema_model)
+        total_success = len(valid_records)
+        total_errors = len(error_records)
 
-            records = chunk.to_dict("records")
-            valid_records, error_records = validate_and_collect(records, schema_model)
-
-            if valid_records:
-                df_valid = pd.DataFrame(valid_records)
-
-                # Conversion numérique
-                cols_to_float = ['site_eui_kbtu_sf', 'site_eui_wn_kbtu_sf', 'source_eui_kbtu_sf',
-                                 'source_eui_wn_kbtu_sf', 'site_energy_use_kbtu', 'site_energy_use_wn_kbtu',
-                                 'steam_use_kbtu', 'electricity_kwh', 'electricity_kbtu', 'natural_gas_therms',
-                                 'natural_gas_kbtu', 'total_ghg_emissions', 'ghg_emissions_intensity',
-                                 'property_gfa_total', 'property_gfa_parking', 'property_gfa_buildings',
-                                 'largest_property_use_type_gfa', 'second_largest_property_use_type_gfa',
-                                 'third_largest_property_use_type_gfa']
-                for col in cols_to_float:
-                    if col in df_valid.columns:
-                        df_valid[col] = pd.to_numeric(df_valid[col], errors="coerce")
-
-                # IMPORTANT: On remplace les NaN par None (pour que SQL comprenne NULL)
-                # ou par 0 si la colonne est NOT NULL
-                df_valid = df_valid.where(pd.notnull(df_valid), None)
-
-                # On écrit dans la table de STAGING (pas la table finale !)
-                if_exists_param = "replace" if first_chunk else "append"
-                df_valid.to_sql(name=staging_table, con=engine, if_exists=if_exists_param, index=False)
-
-                first_chunk = False
-                total_success += len(valid_records)
-
+        if total_errors > 0:
+            logger.warning(f"   ⚠️ {total_errors} lignes invalides.")
             if error_records:
-                total_errors += len(error_records)
-                err_df = pd.DataFrame(error_records)
-                err_df.to_csv(f"errors_{filename}", index=False)
-                logger.warning(f"⚠️ {len(error_records)} lignes invalides.")
+                first_err = error_records[0].get("error_detail", "N/A")
+                logger.warning(f"   🔍 1re erreur: {str(first_err)[:500]}")
 
-        # --- ÉTAPE FINALE : TRANSFERT ATOMIQUE ---
-        if total_success > 0:
-            with engine.begin() as conn:
-                logger.info(f"🔄 Transfert de la table staging vers {table_name}...")
+        if total_success == 0:
+            raise ValueError(f"Toutes les {len(records)} lignes ont échoué la validation Pydantic.")
 
-                # On utilise un Upsert pour éviter les doublons et gérer les mises à jour
-                # Note: On suppose que 'ose_building_id' est votre clé primaire
+        logger.info(f"   ✅ {total_success} lignes valides, {total_errors} rejetées.")
 
-                # 1. On récupère les colonnes de la table de staging
-                cols_query = conn.execute(
-                    text(f"SELECT column_name FROM information_schema.columns WHERE table_name = '{staging_table}'"))
-                cols = [row[0] for row in cols_query]
-                cols_str = ", ".join([f'"{c}"' for c in cols])
+        # ═══ ✅ FIX #1 : accumulation pour le sampling ═══
+        all_valid_records.extend(valid_records)
 
-                # 2. Construction de la requête d'Upsert
-                update_cols = ", ".join([f'"{c}" = EXCLUDED."{c}"' for c in cols if c != 'ose_building_id'])
+        # ═══ ÉCRITURE STAGING + UPSERT ═══
+        df_valid = pd.DataFrame(valid_records)
+        # ✅ Dédoublonner : garder la dernière année par bâtiment
+        if 'data_year' in df_valid.columns:
+            df_valid = df_valid.sort_values('data_year', ascending=False)
+            before = len(df_valid)
+            df_valid = df_valid.drop_duplicates(subset=['ose_building_id'], keep='first')
+            after = len(df_valid)
+            if before != after:
+                logger.info(f"   🔄 Dédoublonnage: {before} → {after} lignes (dernière année gardée par bâtiment)")
 
-                upsert_sql = f"""
+        df_valid = df_valid.where(pd.notnull(df_valid), None)
+        df_valid.to_sql(name=staging_table, con=engine, if_exists="replace", index=False)
+
+        with engine.begin() as conn:
+            target_exists = conn.execute(
+                text("SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_name = :t)"),
+                {"t": table_name}
+            ).scalar()
+
+            if not target_exists:
+                logger.info(f"   📦 Table '{table_name}' inexistante → création...")
+                df_valid.to_sql(name=table_name, con=conn, if_exists="replace", index=False)
+                conn.execute(text(
+                    f"ALTER TABLE {table_name} ADD CONSTRAINT uq_{table_name}_ose UNIQUE (ose_building_id)"
+                ))
+            else:
+                cols = [
+                    row[0] for row in conn.execute(text(
+                        f"SELECT column_name FROM information_schema.columns "
+                        f"WHERE table_name = '{staging_table}'"
+                    ))
+                ]
+                cols_str = ", ".join(f'"{c}"' for c in cols)
+
+                # Types réels de la table cible
+                target_col_types = dict(conn.execute(text(
+                    f"SELECT column_name, data_type FROM information_schema.columns "
+                    f"WHERE table_name = '{table_name}'"
+                )).fetchall())
+
+                # CAST boolean uniquement si la cible l'exige
+                select_exprs = [
+                    f'CAST("{c}" AS boolean) AS "{c}"' if target_col_types.get(c) == "boolean" else f'"{c}"'
+                    for c in cols
+                ]
+                select_str = ", ".join(select_exprs)
+
+                update_cols = ", ".join(
+                    f'"{c}" = EXCLUDED."{c}"' for c in cols if c != "ose_building_id"
+                )
+
+                conn.execute(text(f"""
                     INSERT INTO {table_name} ({cols_str})
-                    SELECT {cols_str} FROM {staging_table}
-                    ON CONFLICT (ose_building_id) 
-                    DO UPDATE SET {update_cols};
-                """
-                conn.execute(text(upsert_sql))
+                    SELECT {select_str}
+                    FROM {staging_table}
+                    ON CONFLICT (ose_building_id)
+                    DO UPDATE SET {update_cols}
+                """))
 
-                # 3. On supprime la table de staging
-                conn.execute(text(f"DROP TABLE {staging_table}"))
-                logger.info(f"✅ Importation réussie dans {table_name}")
+            conn.execute(text(f"DROP TABLE IF EXISTS {staging_table}"))
 
-        logger.info(f"✅ TERMINÉ. Succès: {total_success}, Erreurs: {total_errors}")
+        logger.info(f"   ✅ Importation réussie dans {table_name}")
 
-    except Exception:
-        logger.exception("❌ ERREUR FATALE lors du traitement du CSV")
-        # On essaie de supprimer la table staging en cas d'échec pour ne pas polluer la DB
+    except Exception as e:
+        logger.exception(f"❌ ERREUR FATALE lors du traitement du CSV : {e}")
         try:
-            engine.execute(text(f"DROP TABLE IF EXISTS staging_{table_name}"))
-        except:
+            with engine.begin() as conn:
+                conn.execute(text(f"DROP TABLE IF EXISTS {staging_table}"))
+        except Exception:
             pass
+        raise
+
     finally:
+        # ═══ ✅ FIX #2 (import random) + SAMPLING 1% ═══
+        if all_valid_records and sampling_rate < 1.0:
+            try:
+                sample_size = max(1, int(len(all_valid_records) * sampling_rate))
+                sample = random.sample(all_valid_records, sample_size)
+                sample_df = pd.DataFrame(sample)
+                sample_df = sample_df.where(pd.notnull(sample_df), None)
+
+                sample_dir = "data/processed"
+                os.makedirs(sample_dir, exist_ok=True)
+                sample_path = os.path.join(sample_dir, f"valid_{filename}")
+                sample_df.to_csv(sample_path, index=False)
+                logger.info(f"📊 Échantillon {sampling_rate*100:.0f}% ({sample_size} lignes) → {sample_path}")
+            except Exception as e:
+                logger.warning(f"⚠️ Échec du sampling (non bloquant) : {e}")
+
+        # Nettoyage fichier temporaire
         if os.path.exists(temp_file_path):
             os.remove(temp_file_path)
+
+    return True
