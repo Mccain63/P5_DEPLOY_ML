@@ -68,3 +68,18 @@ exclude = [
     "references*",
     "site*"
 ]
+
+[tool.coverage.run]
+omit = [
+    "*/__init__.py",
+    "*/tests/*",
+    "*/schemas*",
+    "*/*request*",
+    "*/venv/*",
+    "*/.venv/*"
+]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
+skip_covered = false

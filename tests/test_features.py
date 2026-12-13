@@ -14,6 +14,7 @@ from Modeling_Train_Predict.src.feature_engineering import create_features
 def sample_df():
     """Fournit un DataFrame de test minimal qui simule la structure SQL."""
     data = {
+        # Identifiants (exclus)
         'ose_building_id': [1, 2],
         'data_year': [2016, 2017],
         'primary_property_type': ['Office', 'Retail'],
@@ -22,13 +23,24 @@ def sample_df():
         'neighborhood': ['N1', 'N2'],
         'latitude': [40.0, 41.0],
         'longitude': [-74.0, -73.0],
+
+        # Year built (transformé en decade)
         'year_built': [1990, 2005],
+
+        # Number of floors
         'number_of_floors': [5, 2],
-        'property_gfa_total': [1000.0, 500.0],
+        'number_of_buildings': [1.0, 1.0],
+
+        # GFA (les 3 colonnes, mais property_gfa_total est exclu)
+        'property_gfa_total': [1000.0, 500.0],  # sera exclu
         'property_gfa_parking': [100.0, 50.0],
         'property_gfa_buildings': [900.0, 450.0],
+
+        # Compliance
         'compliance_status': ['Compliant', 'Non-Compliant'],
-        'number_of_buildings': [1.0, 1.0],
+        'outlier': ['None', 'high'],
+
+        # Usage types (pivot)
         'list_of_all_property_use_types': ['Office,Retail', 'Retail'],
         'largest_property_use_type': ['Office', 'Retail'],
         'largest_property_use_type_gfa': [800.0, 400.0],
@@ -36,12 +48,17 @@ def sample_df():
         'second_largest_property_use_type_gfa': [200.0, 100.0],
         'third_largest_property_use_type': [None, None],
         'third_largest_property_use_type_gfa': [0.0, 0.0],
+
+        # KBTU (cibles et features)
         'site_energy_use_wn_kbtu': [5000.0, 2000.0],
         'steam_use_kbtu': [1000.0, 0.0],
         'electricity_kbtu': [3000.0, 1500.0],
         'natural_gas_kbtu': [1000.0, 500.0],
-        'outlier': ['None', 'high'],
+
+        # Émissions
         'total_ghg_emissions': [100.0, 50.0],
+
+        # Mono/multi (sera recalculé)
         'mono_multi_usage': [2.0, 1.0]
     }
     return pd.DataFrame(data)
@@ -69,8 +86,13 @@ def test_create_features_structure(sample_df):
     assert 'compliance_status_mapped' in X.columns
 
     # Log transformées
-    assert 'property_gfa_total' in X.columns
+    assert 'property_gfa_parking' in X.columns
+    assert 'property_gfa_buildings' in X.columns
     assert 'electricity_kbtu' in X.columns
+    assert 'natural_gas_kbtu' in X.columns
+
+    # Number of floors
+    assert 'number_of_floors' in X.columns
 
     # Les *_gfa (pivot source) doivent être exclus
     assert 'largest_property_use_type_gfa' not in X.columns

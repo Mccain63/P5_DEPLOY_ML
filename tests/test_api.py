@@ -78,9 +78,25 @@ def test_predict_no_model_error():
 def test_predict_success(mock_cf):
     # --- create_features retourne 5 valeurs ---
     fake_X = pd.DataFrame({
-        "property_gfa_total": [1.0],
+        # GFA
+        "property_gfa_parking": [5000.0],
+        "property_gfa_buildings": [15000.0],
+        # KBTU
+        "electricity_kbtu": [3000.0],
+        "natural_gas_kbtu": [1000.0],
+        # Number of floors
+        "number_of_floors": [5.0],
+        # Usage (pivot)
+        "usage_Type_Office": [800.0],
+        "usage_Type_Retail": [200.0],
+        # Mono/multi
+        "mono_multi_usage": [2.0],
+        # Year decade
+        "year_decade": ["1990s"],
+        # Compliance
         "compliance_status_mapped": ["compliant"],
     })
+
     mock_cf.return_value = (
         fake_X,
         None,
@@ -92,11 +108,16 @@ def test_predict_success(mock_cf):
     # --- joblib.load : feature_cols puis col_types ---
     def _fake_joblib_load(path):
         if "feature_cols" in path:
-            return ["property_gfa_total", "compliance_status_mapped"]
+            return ["property_gfa_parking", "property_gfa_buildings","electricity_kbtu",
+                    "natural_gas_kbtu","number_of_floors","usage_Type_Office",
+                    "usage_Type_Retail","mono_multi_usage","year_decade",
+                    "compliance_status_mapped"]
         if "col_types" in path:
             return {
-                "numeric_features": ["property_gfa_total"],
-                "categorical_features": ["compliance_status_mapped"],
+                "numeric_features": ["property_gfa_parking", "property_gfa_buildings","electricity_kbtu",
+                    "natural_gas_kbtu","number_of_floors","usage_Type_Office",
+                    "usage_Type_Retail","mono_multi_usage"],
+                "categorical_features": ["year_decade","compliance_status_mapped"],
             }
         return []
 
@@ -111,7 +132,7 @@ def test_predict_success(mock_cf):
     fake_preprocessor.transform.return_value = np.array([[0.0]])
 
     fake_model = MagicMock()
-    fake_model.predict.return_value = [5500.5]
+    fake_model.predict.return_value = [np.log1p(5500.5)]
     fake_model.named_steps = {
         "regressor": fake_regressor,
         "preprocessor": fake_preprocessor,
